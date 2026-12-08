@@ -81,7 +81,7 @@ input,select,textarea{font-size:16px;background:var(--bg);border:1px solid var(-
 .open .scrim{display:block}.open .sheet{transform:none;visibility:visible}
 .sh{display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:-8px;background:var(--card);padding:10px 0;z-index:1}
 .x{border:0;background:var(--track);border-radius:50%;width:40px;height:40px;font-size:20px;cursor:pointer;color:var(--ink);flex:none}
-.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:6px 0 14px}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:6px 0 14px}
 .opt{border:1px solid var(--line);background:var(--bg);border-radius:16px;padding:14px 8px;cursor:pointer;display:grid;justify-items:center;gap:6px;font-size:14px;font-weight:500;text-align:center}
 .opt svg{width:26px;height:26px;color:var(--field)}
 .list .item{padding-left:4px;padding-right:4px}
@@ -259,6 +259,7 @@ function openAdd(meal){
   openSheet('Add to '+ctx.meal,`<div class="opts">
   <button class="opt" data-act="scanLive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>Scan barcode</button>
   <button class="opt" data-act="offSearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>Search all foods</button>
+  <button class="opt" data-act="restaurants"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3v8M4 3v5a3 3 0 006 0V3M7 11v10M17 3c-2 0-3 3-3 6s1 4 3 4v8"/></svg>Restaurants</button>
   <button class="opt" data-act="manual"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Enter manually</button></div>
   <input id="aq" type="search" placeholder="Search your foods" aria-label="Search your foods"><div class="list" id="alist"></div>`);
   fillAdd();
@@ -275,7 +276,7 @@ function openLog(food,entry){
   <div class="facts" id="facts"></div></div>
   <div class="btns"><button class="btn" data-act="${entry?'saveEntry':'doLog'}">${entry?'Save':'Log it'}</button></div>
   ${entry?`<div class="btns"><button class="btn danger" data-act="delEntry">Remove from log</button></div>`:''}
-  ${food.id&&S.foods.some(f=>f.id===food.id)?`<div class="btns"><button class="btn alt" data-act="editFood">Edit this food</button></div>`:''}`);
+  ${food.id&&S.foods.some(f=>f.id===food.id)?`<div class="btns"><button class="btn alt" data-act="editFood">Edit this food</button></div>`:(!entry&&!food.id?`<div class="btns"><button class="btn alt" data-act="keepFood">Save to my foods</button></div>`:'')}`);
   updFacts();
 }
 function updFacts(){const q=num($('#qty').value),f=ctx.food;$('#facts').innerHTML=N.map(k=>`<div><b>${fmt(num(f[k])*q)}</b><small>${k==='cal'?'kcal':LBL[k]+' '+U[k]}</small></div>`).join('')}
@@ -360,6 +361,30 @@ async function usdaSearch(q,branded){
   return(j.foods||[]).map(usdaToFood).filter(f=>f.name&&(f.cal||f.protein||f.carbs||f.fat));
 }
 async function usdaGet(code){const fs=await usdaSearch(code,true);return fs.find(f=>normCode(f.barcode)===code)||null}
+/* ---------- restaurants ---------- */
+let RIDX=null;const RC={};
+async function loadIdx(){if(!RIDX){const r=await fetch('restaurants/index.json');if(!r.ok)throw new Error('idx');RIDX=await r.json()}return RIDX}
+async function loadChain(id){if(!RC[id]){const r=await fetch('restaurants/'+encodeURIComponent(id)+'.json');if(!r.ok)throw new Error('chain');RC[id]=await r.json()}return RC[id]}
+const restFood=(ch,it)=>{const[c,n,v,s,cal,fat,sat,na,carb,fib,sug,pro]=it;return{name:n+(v?` (${v})`:''),brand:ch.name,serving:s||'1 serving',cal:num(cal),fat:num(fat),satfat:num(sat),sodium:num(na),carbs:num(carb),fiber:num(fib),sugar:num(sug),protein:num(pro),source:ch.name+' menu'}};
+async function openRestaurants(){
+  openSheet('Restaurants','<div class="spin"></div>');
+  try{const ix=await loadIdx();
+    $('#sheet').querySelector('.spin').outerHTML=`<p class="note">Menu nutrition as published by each chain, collected ${esc(ix.collected)}. Menus change, so check new or seasonal items.</p><div class="opts" style="grid-template-columns:repeat(2,minmax(0,1fr))">${ix.chains.map(c=>`<button class="opt" data-chain="${esc(c.id)}"><b style="font-size:15px">${esc(c.name)}</b><small class="note" style="margin:0">${c.count} items</small></button>`).join('')}</div>`;
+  }catch(e){$('#sheet').querySelector('.spin').outerHTML='<div class="warn">Could not load restaurant menus. Check your connection and try again.</div>'}
+}
+async function openChain(id){
+  openSheet('Loading menu','<div class="spin"></div>');
+  try{const ch=await loadChain(id);ctx.chain=ch;
+    openSheet(ch.name,`<input id="rq" type="search" placeholder="Search ${esc(ch.name)}" aria-label="Search menu"><div class="list" id="rlist"></div><div class="btns"><button class="btn alt" data-act="restaurants">All restaurants</button></div>`);fillChain();
+  }catch(e){openSheet('Restaurants','<div class="warn">Could not load that menu. Check your connection and try again.</div>')}
+}
+function fillChain(){
+  const ch=ctx.chain,q=($('#rq')&&$('#rq').value||'').toLowerCase().trim();let last='',h='';
+  ch.items.forEach((it,i)=>{if(q&&!(it[0]+' '+it[1]+' '+it[2]).toLowerCase().includes(q))return;
+    if(it[0]!==last){last=it[0];h+=`<h3 style="font-size:15px;margin:16px 4px 4px;color:var(--mute)">${esc(last)}</h3>`}
+    h+=`<button class="item" data-ritem="${i}"><span class="t"><b>${esc(it[1])}${it[2]?' · '+esc(it[2]):''}</b><small>${esc(it[3]||'1 serving')} · P ${R(num(it[11]))} · C ${R(num(it[8]))} · F ${R(num(it[5]))}</small></span><span class="kc">${fmt(num(it[4]))}</span></button>`});
+  $('#rlist').innerHTML=h||'<div class="empty" style="padding:12px 4px">Nothing matches.</div>';
+}
 async function onCode(code){
   code=normCode(code);if(!code)return;
   if(navigator.vibrate)try{navigator.vibrate(60)}catch(e){}
@@ -434,12 +459,16 @@ document.addEventListener('click',e=>{
   if(b.dataset.entry){const en=entries(S.date).find(x=>x.id===b.dataset.entry);if(en){ctx={meal:en.meal};const fd=S.foods.find(f=>f.id===en.foodId);openLog(fd||{...en.base,name:en.name,serving:en.serving,id:en.foodId},en)}return}
   if(b.dataset.food){const f=S.foods.find(x=>x.id===b.dataset.food);if(f){ctx={meal:defMeal()};openLog(f)}return}
   if(b.dataset.off){const f=ctx.offRes&&ctx.offRes[+b.dataset.off];if(f)openFoodForm(f,{log:true,title:'Check and save',msg:`From ${f.source||'the database'}, per ${f.serving}. Check the numbers, then save.`});return}
+  if(b.dataset.chain)return openChain(b.dataset.chain);
+  if(b.dataset.ritem){const ch=ctx.chain,it=ch&&ch.items[+b.dataset.ritem];if(it)openLog(restFood(ch,it));return}
   if(b.dataset.pick){const f=S.foods.find(x=>x.id===b.dataset.pick);if(f)openLog(f);return}
   if(b.dataset.q){const i=$('#qty');i.value=Math.round(Math.max(.25,num(i.value)+parseFloat(b.dataset.q))*100)/100;updFacts();return}
   const a=b.dataset.act;if(!a)return;
   if(a==='scanLive')return openScanner();
   if(a==='photo'){stopScan();return $('#cam').click()}
   if(a==='offSearch')return openOffSearch();
+  if(a==='restaurants')return openRestaurants();
+  if(a==='keepFood'){const f=saveFood(ctx.food);ctx.food=f;b.textContent='Saved to my foods';b.disabled=true;return}
   if(a==='backup')return exportData();
   if(a==='restore')return openSheet('Restore backup',`<p class="note">Pick a backup file, or paste the data you copied from the old claude.ai version.</p><div class="btns"><button class="btn" data-act="restoreFile">Choose backup file</button></div><label class="f" style="margin-top:14px">Or paste data<textarea id="pasteIn" rows="4"></textarea></label><div class="btns"><button class="btn alt" data-act="restorePaste">Import pasted data</button></div><p class="note" id="bmsg"></p>`);
   if(a==='restoreFile')return $('#restoreIn').click();
@@ -457,6 +486,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 document.addEventListener('input',e=>{
   if(e.target.id==='qty')updFacts();
   if(e.target.id==='aq')fillAdd();
+  if(e.target.id==='rq')fillChain();
   if(e.target.id==='fq'){S.fq=e.target.value;fillFoods()}
 });
 document.addEventListener('submit',e=>{
