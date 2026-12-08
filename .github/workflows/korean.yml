@@ -1,0 +1,28 @@
+name: Refresh Korean food data
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 10 2 * *'
+  push:
+    branches: [main]
+    paths: ['scripts/build_korean.py', '.github/workflows/korean.yml']
+permissions:
+  contents: write
+concurrency: korean
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: python scripts/build_korean.py
+      - name: Commit updated data
+        run: |
+          git config user.name "fuel-log-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add korean
+          git diff --cached --quiet && exit 0
+          git commit -m "Refresh Korean food data"
+          for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done

@@ -260,6 +260,7 @@ function openAdd(meal){
   <button class="opt" data-act="scanLive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>Scan barcode</button>
   <button class="opt" data-act="offSearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>Search all foods</button>
   <button class="opt" data-act="restaurants"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3v8M4 3v5a3 3 0 006 0V3M7 11v10M17 3c-2 0-3 3-3 6s1 4 3 4v8"/></svg>Restaurants</button>
+  <button class="opt" data-act="korean"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11h16a8 8 0 01-16 0zM9 7l2-4M14 7l3-4"/></svg>Korean foods</button>
   <button class="opt" data-act="manual"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Enter manually</button></div>
   <input id="aq" type="search" placeholder="Search your foods" aria-label="Search your foods"><div class="list" id="alist"></div>`);
   fillAdd();
@@ -385,6 +386,32 @@ function fillChain(){
     h+=`<button class="item" data-ritem="${i}"><span class="t"><b>${esc(it[1])}${it[2]?' · '+esc(it[2]):''}</b><small>${esc(it[3]||'1 serving')} · P ${R(num(it[11]))} · C ${R(num(it[8]))} · F ${R(num(it[5]))}</small></span><span class="kc">${fmt(num(it[4]))}</span></button>`});
   $('#rlist').innerHTML=h||'<div class="empty" style="padding:12px 4px">Nothing matches.</div>';
 }
+/* ---------- Korean food database ---------- */
+const KO_ALIAS={kimchi:'김치',jjigae:'찌개',stew:'찌개',soup:'국',guk:'국',tang:'탕',bibimbap:'비빔밥',bulgogi:'불고기',galbi:'갈비',kalbi:'갈비',samgyeopsal:'삼겹살','pork belly':'삼겹살',tteokbokki:'떡볶이',topokki:'떡볶이',tteok:'떡',japchae:'잡채',kimbap:'김밥',gimbap:'김밥',ramyeon:'라면',ramen:'라면',naengmyeon:'냉면',doenjang:'된장',sundubu:'순두부',budae:'부대찌개',jjajangmyeon:'짜장면',jajangmyeon:'짜장면',jjamppong:'짬뽕',tangsuyuk:'탕수육',mandu:'만두',dumpling:'만두',kalguksu:'칼국수',samgyetang:'삼계탕',seolleongtang:'설렁탕',gamjatang:'감자탕',haejangguk:'해장국',bossam:'보쌈',jokbal:'족발',dakgalbi:'닭갈비',chicken:'치킨','fried chicken':'치킨',yangnyeom:'양념',dakgangjeong:'닭강정',pajeon:'파전',jeon:'전',hotteok:'호떡',bingsu:'빙수',soju:'소주',makgeolli:'막걸리',rice:'밥',bap:'밥',tofu:'두부',dubu:'두부',egg:'계란',gyeran:'계란',gochujang:'고추장',ssamjang:'쌈장',seaweed:'김',gim:'김',miyeok:'미역',miyeokguk:'미역국',kongnamul:'콩나물',spinach:'시금치',sigeumchi:'시금치',kkakdugi:'깍두기',radish:'무',banchan:'반찬',sundae:'순대',odeng:'어묵',eomuk:'어묵','fish cake':'어묵',hobak:'호박',jjim:'찜',galbijjim:'갈비찜',gukbap:'국밥',dosirak:'도시락',kimchijeon:'김치전',bokkeumbap:'볶음밥','fried rice':'볶음밥',juk:'죽',porridge:'죽',ttukbaegi:'뚝배기',beef:'소고기',pork:'돼지고기',spam:'스팸',mackerel:'고등어',godeungeo:'고등어',squid:'오징어',ojingeo:'오징어',anchovy:'멸치',myeolchi:'멸치','sweet potato':'고구마',goguma:'고구마',potato:'감자',gamja:'감자',noodles:'면',myeon:'면',udon:'우동',coffee:'커피',latte:'라떼',bread:'빵',cake:'케이크'};
+let KO=null;
+async function loadKorean(){
+  if(KO)return KO;
+  const[d,i]=await Promise.all(['dishes','ingredients'].map(n=>fetch('korean/'+n+'.json').then(r=>{if(!r.ok)throw new Error(n);return r.json()})));
+  KO=[...d.items.map(x=>({x,t:'dish'})),...i.items.map(x=>({x,t:'ing'}))];KO.forEach(o=>o.k=o.x[0].replace(/_/g,' ').toLowerCase()+' '+(o.x[2]||'').toLowerCase());return KO;
+}
+const koTerms=q=>{q=q.toLowerCase().trim();let s=' '+q+' ';Object.keys(KO_ALIAS).sort((a,b)=>b.length-a.length).forEach(k=>{s=s.replace(new RegExp('(^|\\s)'+k.replace(/ /g,'\\s')+'(?=\\s|$)','g'),' '+KO_ALIAS[k]+' ')});return s.split(/\s+/).filter(Boolean)};
+const koWanted=q=>/[ㄱ-힝]/.test(q)||koTerms(q).some(t=>/[ㄱ-힝]/.test(t));
+async function koSearch(q,lim=40){
+  const all=await loadKorean(),ts=koTerms(q);if(!ts.length)return[];
+  const hits=all.filter(o=>ts.every(t=>o.k.includes(t)));
+  const first=ts[0];
+  hits.sort((a,b)=>(a.x[2]?1:0)-(b.x[2]?1:0)||(a.k.startsWith(first)?0:1)-(b.k.startsWith(first)?0:1)||a.x[0].length-b.x[0].length);
+  return hits.slice(0,lim).map(({x})=>{const[n,c,br,s,cal,fat,sat,na,carb,fib,sug,pro]=x;return{name:n.replace(/_/g,' '),brand:br||'',serving:s,cal:num(cal),fat:num(fat),satfat:num(sat),sodium:num(na),carbs:num(carb),fiber:num(fib),sugar:num(sug),protein:num(pro),source:'Korean food database'}});
+}
+function openKorean(){
+  openSheet('Korean foods',`<form id="koForm" class="step"><input id="koQ" type="search" placeholder="김치찌개, bulgogi, tteokbokki…" aria-label="Search Korean foods" style="font-size:16px;font-family:Inter"><button class="btn" style="flex:none">Search</button></form><p class="note">Over 20,000 dishes, franchise menus and ingredients from Korea's national food nutrition database. Type in Korean or English.</p><div class="list" id="koRes"></div>`);
+  loadKorean().catch(()=>{});
+}
+async function runKorean(q){
+  $('#koRes').innerHTML='<div class="spin"></div>';
+  try{ctx.offRes=await koSearch(q,60);$('#koRes').innerHTML=ctx.offRes.length?ctx.offRes.map((f,i)=>`<button class="item" data-off="${i}"><span class="t"><b>${esc(f.name)}${f.brand?' · '+esc(f.brand):''}</b><small>${esc(f.serving)} · P ${R(f.protein)} · C ${R(f.carbs)} · F ${R(f.fat)}</small></span><span class="kc">${fmt(f.cal)}</span></button>`).join(''):'<div class="empty" style="padding:12px 4px">Nothing found. Try the Korean name, or fewer words.</div>'}
+  catch(e){$('#koRes').innerHTML='<div class="warn">Could not load the Korean database. Check your connection.</div>'}
+}
 async function onCode(code){
   code=normCode(code);if(!code)return;
   if(navigator.vibrate)try{navigator.vibrate(60)}catch(e){}
@@ -425,11 +452,11 @@ function openOffSearch(){
 }
 async function runOffSearch(q){
   $('#offRes').innerHTML='<div class="spin"></div>';
-  const[u,o]=await Promise.allSettled([usdaSearch(q),offSearch(q)]);
-  const us=u.status==='fulfilled'?u.value:[],os=o.status==='fulfilled'?o.value:[];ctx.offRes=[...us,...os];
+  const kw=koWanted(q);const[u,o,k]=await Promise.allSettled([usdaSearch(q),offSearch(q),kw?koSearch(q,15):Promise.resolve([])]);
+  const ks=k.status==='fulfilled'?k.value:[],us=u.status==='fulfilled'?u.value:[],os=o.status==='fulfilled'?o.value:[];ctx.offRes=[...ks,...us,...os];
   const row=(f,i)=>`<button class="item" data-off="${i}"><span class="t"><b>${esc(f.name)}${f.brand?' · '+esc(f.brand):''}</b><small>${esc(f.serving)} · P ${R(f.protein)} · C ${R(f.carbs)} · F ${R(f.fat)}</small></span><span class="kc">${fmt(f.cal)}</span></button>`;
   const sec=(t,arr,off,st)=>`<h3 style="font-size:15px;margin:16px 4px 4px;color:var(--mute)">${t}</h3>`+(st==='rejected'?`<div class="empty" style="padding:6px 4px">${t.startsWith('USDA')&&usdaKey()==='DEMO_KEY'?'USDA is busy on the shared key. Add your own free key under Goals.':'Could not reach it. Check your connection.'}</div>`:arr.length?arr.map((f,i)=>row(f,i+off)).join(''):'<div class="empty" style="padding:6px 4px">Nothing found.</div>');
-  $('#offRes').innerHTML=sec('USDA (whole foods and US brands)',us,0,u.status)+sec('Open Food Facts (packaged foods)',os,us.length,o.status);
+  $('#offRes').innerHTML=(kw?sec('Korean food database',ks,0,k.status):'')+sec('USDA (whole foods and US brands)',us,ks.length,u.status)+sec('Open Food Facts (packaged foods)',os,ks.length+us.length,o.status);
 }
 /* ---------- backup ---------- */
 function exportData(){
@@ -468,6 +495,7 @@ document.addEventListener('click',e=>{
   if(a==='photo'){stopScan();return $('#cam').click()}
   if(a==='offSearch')return openOffSearch();
   if(a==='restaurants')return openRestaurants();
+  if(a==='korean')return openKorean();
   if(a==='keepFood'){const f=saveFood(ctx.food);ctx.food=f;b.textContent='Saved to my foods';b.disabled=true;return}
   if(a==='backup')return exportData();
   if(a==='restore')return openSheet('Restore backup',`<p class="note">Pick a backup file, or paste the data you copied from the old claude.ai version.</p><div class="btns"><button class="btn" data-act="restoreFile">Choose backup file</button></div><label class="f" style="margin-top:14px">Or paste data<textarea id="pasteIn" rows="4"></textarea></label><div class="btns"><button class="btn alt" data-act="restorePaste">Import pasted data</button></div><p class="note" id="bmsg"></p>`);
@@ -492,6 +520,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('submit',e=>{
   if(e.target.id==='keyForm'){e.preventDefault();try{const v=$('#usdaKey').value.trim();v?localStorage.setItem('fuel-usdakey',v):localStorage.removeItem('fuel-usdakey')}catch(er){}$('#kmsg').textContent='Saved.';return}
   if(e.target.id==='codeForm'){e.preventDefault();const c=$('#codeIn').value;stopScan();return onCode(c)}
+  if(e.target.id==='koForm'){e.preventDefault();const q=$('#koQ').value.trim();if(q)runKorean(q);return}
   if(e.target.id==='offForm'){e.preventDefault();const q=$('#offQ').value.trim();if(q)runOffSearch(q);return}
   if(e.target.id!=='ff')return;e.preventDefault();
   const[f,keep]=formFood();if(!f.name)return;
