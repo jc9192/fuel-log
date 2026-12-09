@@ -170,9 +170,9 @@ const entries=d=>(S.days[d]&&S.days[d].entries)||[];
 function effGoals(d){const g={...S.goals};if(S.days[d]&&S.days[d].train){g.cal+=num(g.trainCal);g.carbs+=num(g.trainCarb)}return g}
 function totals(d){const t={};N.forEach(k=>t[k]=0);entries(d).forEach(e=>N.forEach(k=>t[k]+=num(e[k])));return t}
 
-function logFood(food,qty,meal,date,amt,unit){
+function logFood(food,qty,meal,date,amt,unit,pg){
   const e={id:nid('e'),name:food.name||'Food',serving:food.serving||'',qty,meal,foodId:food.id||'',t:Date.now()};
-  if(unit&&unit!=='serv'){e.amt=amt;e.unit=unit}
+  if(unit&&unit!=='serv'){e.amt=amt;e.unit=unit;if(pg)e.pg=pg}
   N.forEach(k=>e[k]=r1(num(food[k])*qty));e.base={};N.forEach(k=>e.base[k]=num(food[k]));
   setDay(date,[...entries(date),e]);
   if(food.id){const f=S.foods.find(x=>x.id===food.id);if(f)saveFood({...f,uses:(f.uses||0)+1,lastUsed:Date.now()})}
@@ -209,6 +209,10 @@ function rToday(){
 }
 const qtyText=(q,s,e)=>e&&e.unit&&e.unit!=='serv'?`${r1(e.amt)} ${e.unit}`:`${r1(q)} × ${s||'serving'}`;
 const servW=f=>{if(num(f.servingG))return num(f.servingG);const m=String(f.serving||'').match(/([\d.]+)\s*(g|ml|mL)\b/);return m?parseFloat(m[1]):0};
+const pLabel=p=>/\d\s*(g|ml)\b/i.test(p.l)?p.l:`${p.l} (${R(p.g)} g)`;
+const ports=f=>(Array.isArray(f.portions)?f.portions:[]).filter(p=>p&&p.l&&num(p.g)>0);
+function cleanPorts(list){const seen=new Set(),out=[];list.forEach(p=>{let l=String(p.l||'').replace(/\([^)]*\)/g,'').replace(/\s+/g,' ').replace(/^1\s+(?=\D)/,'').replace(/[\s,]+$/,'').trim();const g=Math.round(num(p.g)*10)/10;if(!l||!g||/quantity not specified|guideline|^nfs$/i.test(l))return;const k=l.toLowerCase();if(seen.has(k))return;seen.add(k);out.push({l,g})});
+  out.sort((a,b)=>(/medium/i.test(b.l)?1:0)-(/medium/i.test(a.l)?1:0));return out.slice(0,8)}
 const servU=f=>/\bml\b/i.test(String(f.serving||''))&&!num(f.servingG)?'ml':'g';
 function rFoods(){
   $('#top').innerHTML=`<h1>My foods</h1><span style="display:flex;gap:8px"><button class="btn alt" id="newRecipe">New recipe</button><button class="btn" id="newFood">New food</button></span>`;
@@ -305,12 +309,17 @@ function fillAdd(){const q=($('#aq')&&$('#aq').value||'').trim();$('#aall').inne
 function openLog(food,entry,ing){
   ctx.food=food;ctx.entry=entry||null;
   const meal=entry?entry.meal:ctx.meal||defMeal(),w=servW(food),wu=servU(food);
-  const unit=entry&&entry.unit&&w?entry.unit:'serv',amt=entry?(entry.unit&&w?entry.amt:entry.qty):1;
-  const units=[['serv','servings']].concat(w?[[wu,wu==='ml'?'ml':'grams'],...(wu==='g'?[['oz','ounces']]:[['floz','fl oz']])]:[]);
+  const P=ctx.ports=w?ports(food).slice():[];
+  if(entry&&entry.pg&&w&&!P.some(p=>pLabel(p)===entry.unit))P.push({l:entry.unit,g:entry.pg});
+  let unit='serv',amt=1;
+  if(entry){const pi=entry.pg?P.findIndex(p=>pLabel(p)===entry.unit):-1;if(pi>=0){unit='p'+pi;amt=entry.amt}else if(entry.unit&&w&&!entry.pg){unit=entry.unit;amt=entry.amt}else amt=entry.qty}
+  else if(P.length)unit='p0';
+  const per100=/^100\s*(g|ml)$/i.test(String(food.serving||'').trim());
+  const units=P.map((p,i)=>['p'+i,pLabel(p)]).concat([['serv',per100?'× '+food.serving:'servings']]).concat(w?[[wu,wu==='ml'?'ml':'grams'],...(wu==='g'?[['oz','ounces']]:[['floz','fl oz']])]:[]);
   openSheet(ing?'Ingredient amount':entry?'Edit entry':'Log food',`<h3 style="font-size:18px">${esc(food.name)}</h3><p class="note">${esc(food.brand||'')}${food.brand?' · ':''}per ${esc(food.serving||'serving')}</p>
-  <div class="card" style="margin-top:12px"><label class="f">How much did you have?</label><div class="step" style="margin-top:6px"><button class="add" data-q="-1" aria-label="Less">−</button><input id="qty" inputmode="decimal" value="${amt}" aria-label="Amount"><button class="add" data-q="1" aria-label="More">+</button><select id="unit" aria-label="Unit" style="width:auto;flex:none">${units.map(([v,l])=>`<option value="${v}" ${v===unit?'selected':''}>${l}</option>`).join('')}</select></div>
-  <div class="minis" style="margin:10px 0 0">${[['½',.5],['1',1],['1½',1.5],['2',2],['3',3]].map(([l,v])=>`<button class="chip" type="button" data-serv="${v}">${l} serving${v>1?'s':''}</button>`).join('')}</div>
-  ${w?`<p class="note" id="wnote">1 serving = ${esc(food.serving||'')}${num(food.servingG)?` (${num(food.servingG)} g)`:''}</p>`:`<label class="f" style="margin-top:12px">Know the weight? 1 serving = ? grams<input id="sw" inputmode="decimal" placeholder="optional, e.g. 150"></label>`}
+  <div class="card" style="margin-top:12px"><label class="f">How much did you have?</label><div class="step" style="margin-top:6px;flex-wrap:wrap"><button class="add" data-q="-1" aria-label="Less">−</button><input id="qty" inputmode="decimal" value="${amt}" aria-label="Amount" style="flex:1 1 0;min-width:0;width:auto"><button class="add" data-q="1" aria-label="More">+</button><select id="unit" aria-label="Unit" style="${P.length?'flex:1 0 100%;width:100%':'width:auto;flex:none'}">${units.map(([v,l])=>`<option value="${v}" ${v===unit?'selected':''}>${l}</option>`).join('')}</select></div>
+  <div class="minis" style="margin:10px 0 0">${[['½',.5],['1',1],['1½',1.5],['2',2],['3',3]].map(([l,v])=>`<button class="chip" type="button" data-serv="${v}">${l}${P.length?'':' serving'+(v>1?'s':'')}</button>`).join('')}</div>
+  ${w?(P.length||per100?'':`<p class="note" id="wnote">1 serving = ${esc(food.serving||'')}${num(food.servingG)?` (${num(food.servingG)} g)`:''}</p>`):`<label class="f" style="margin-top:12px">Know the weight? 1 serving = ? grams<input id="sw" inputmode="decimal" placeholder="optional, e.g. 150"></label>`}
   ${ing?'':`<label class="f" style="margin-top:12px">Meal<select id="meal">${MEALS.map(m=>`<option ${m===meal?'selected':''}>${m}</option>`).join('')}</select></label>`}
   ${entry||ing?'':`<label class="f" style="margin-top:12px">Day<input type="date" id="ldate" value="${S.date}" max="${today()}" min="${MINDATE}"></label>`}
   <div class="facts" id="facts"></div></div>
@@ -319,7 +328,9 @@ function openLog(food,entry,ing){
   ${ing?'':food.id&&S.foods.some(f=>f.id===food.id)?`<div class="btns"><button class="btn alt" data-act="editFood">Edit this food</button></div>`:(!entry&&!food.id?`<div class="btns"><button class="btn alt" data-act="keepFood">Save to my foods</button></div>`:'')}`);
   updFacts();
 }
-function curQty(){const a=num($('#qty').value),u=$('#unit').value,f=ctx.food,w=servW(f)||num($('#sw')&&$('#sw').value);if(u==='serv')return a;if(!w)return 0;return u==='oz'?a*28.3495/w:u==='floz'?a*29.5735/w:a/w}
+const unitPort=u=>/^p\d+$/.test(u||'')&&ctx.ports?ctx.ports[+u.slice(1)]:null;
+const unitSave=u=>{const p=unitPort(u);return p?[pLabel(p),p.g]:[u,0]};
+function curQty(){const a=num($('#qty').value),u=$('#unit').value,f=ctx.food,w=servW(f)||num($('#sw')&&$('#sw').value);if(u==='serv')return a;if(!w)return 0;const p=unitPort(u);if(p)return a*p.g/w;return u==='oz'?a*28.3495/w:u==='floz'?a*29.5735/w:a/w}
 const r1x=n=>Math.round(n*1000)/1000;
 function applySW(){const s=$('#sw');const v=s&&num(s.value);if(!v)return;ctx.food={...ctx.food,servingG:v};if(ctx.food.id&&S.foods.some(f=>f.id===ctx.food.id))saveFood({...S.foods.find(f=>f.id===ctx.food.id),servingG:v})}
 function updFacts(){const q=curQty(),f=ctx.food;curQty.prev=q;$('#facts').innerHTML=N.map(k=>`<div><b>${fmt(num(f[k])*q)}</b><small>${k==='cal'?'kcal':LBL[k]+' '+U[k]}</small></div>`).join('')}
@@ -369,6 +380,9 @@ function offToFood(p){
     serving:hasServ?String(p.serving_size||'1 serving'):'100 g',barcode:normCode(p.code),
     cal:r1(num(cal)),protein:r1(g('proteins')),carbs:r1(g('carbohydrates')),fat:r1(g('fat')),satfat:r1(g('saturated-fat')),source:'Open Food Facts',
     fiber:r1(g('fiber')),sugar:r1(g('sugars')),sodium:R(g('sodium')*1000)};
+  const sq=num(p.serving_quantity);
+  if(hasServ&&sq>0)f.servingG=sq;
+  if(!hasServ&&sq>0&&p.serving_size)f.portions=[{l:String(p.serving_size).trim(),g:sq}];
   return f;
 }
 async function offGet(code){
@@ -406,7 +420,15 @@ function usdaToFood(x){
   const name=String(x.description||'').toLowerCase().replace(/(^|[\s,(])(\w)/g,(a,b,c)=>b+c.toUpperCase());
   return{name,brand:String(x.brandName||x.brandOwner||'').trim(),serving:byServ?(x.householdServingFullText?`${x.householdServingFullText} (${R(ss)} ${u})`:`${R(ss)} ${u}`):'100 g',
     barcode:normCode(x.gtinUpc||''),source:'USDA',cal:r1(num(cal)*m),protein:r1(num(n['203'])*m),carbs:r1(num(n['205'])*m),fat:r1(num(n['204'])*m),
-    satfat:r1(num(n['606'])*m),fiber:r1(num(n['291'])*m),sugar:r1(num(n['269']??n['269.3'])*m),sodium:R(num(n['307'])*m)};
+    satfat:r1(num(n['606'])*m),fiber:r1(num(n['291'])*m),sugar:r1(num(n['269']??n['269.3'])*m),sodium:R(num(n['307'])*m),
+    fdcId:x.fdcId,dt:x.dataType,portions:byServ?undefined:cleanPorts((x.foodMeasures||[]).map(v=>({l:v.disseminationText,g:v.gramWeight})))};
+}
+async function usdaPortions(f){
+  if(!f.fdcId||f.dt==='Branded'||ports(f).length)return f;
+  try{const r=await fetch(`${FDC}/food/${f.fdcId}?api_key=${encodeURIComponent(usdaKey())}`,{signal:tmo(6000)});if(!r.ok)return f;const j=await r.json();
+    const ps=cleanPorts((j.foodPortions||[]).map(p=>{const mu=p.measureUnit&&p.measureUnit.name&&!/undetermined/i.test(p.measureUnit.name)?p.measureUnit.name:'';
+      const d=p.portionDescription&&!/quantity not specified/i.test(p.portionDescription)?p.portionDescription:[num(p.amount)&&num(p.amount)!==1?r1(p.amount):'',mu,p.modifier||''].filter(Boolean).join(' ');return{l:d,g:p.gramWeight}}));
+    return ps.length?{...f,portions:ps}:f}catch(e){return f}
 }
 async function usdaSearch(q,branded){
   const dt=branded?'Branded':'Foundation,SR Legacy,Survey (FNDDS),Branded';
@@ -500,16 +522,16 @@ function fillIng(){const fs=sortedFoods($('#iq')&&$('#iq').value).filter(f=>!f.i
 async function runIngSearch(q){
   $('#iRes').innerHTML='<div class="spin"></div>';
   const kw=koWanted(q);const rs=await Promise.allSettled([kw?koSearch(q,10):Promise.resolve([]),usdaSearch(q),offSearch(q)]);
-  ctx.ingRes=rs.flatMap(r=>r.status==='fulfilled'?r.value.slice(0,12):[]);
+  ctx.ingRes=rankAll(rs.flatMap(r=>r.status==='fulfilled'?r.value:[]),q).slice(0,30);
   $('#iRes').innerHTML=ctx.ingRes.length?ctx.ingRes.map((f,i)=>`<button class="item" data-ires="${i}"><span class="t"><b>${esc(f.name)}${f.brand?' · '+esc(f.brand):''}</b><small>${esc(f.serving)} · ${esc(f.source||'')}</small></span><span class="kc">${fmt(f.cal)}</span></button>`).join(''):'<div class="empty" style="padding:8px 4px">Nothing found.</div>';
 }
 function pickIng(food){ctx.ingFood=food;openLog(food,null,true)}
 function addIngFromLog(){
   applySW();const q=r1x(curQty());if(!q)return;const f=ctx.food,u=$('#unit').value;
-  const i={name:f.name+(f.brand?' · '+f.brand:''),serving:f.serving||'',qty:q,foodId:f.id||'',base:{}};N.forEach(k=>i.base[k]=num(f[k]));if(u!=='serv'){i.amt=num($('#qty').value);i.unit=u}
+  const i={name:f.name+(f.brand?' · '+f.brand:''),serving:f.serving||'',qty:q,foodId:f.id||'',base:{}};N.forEach(k=>i.base[k]=num(f[k]));if(u!=='serv'){const[uu,pg]=unitSave(u);i.amt=num($('#qty').value);i.unit=uu;if(pg)i.pg=pg}
   RD.ings.push(i);openRecipe();
 }
-function mealToRecipe(m){const es=entries(S.date).filter(e=>e.meal===m);newRecipe(es.map(e=>({name:e.name,serving:e.serving,qty:e.qty,amt:e.amt,unit:e.unit,foodId:e.foodId,base:e.base||Object.fromEntries(N.map(k=>[k,num(e[k])/(num(e.qty)||1)]))})),'My usual '+m.toLowerCase())}
+function mealToRecipe(m){const es=entries(S.date).filter(e=>e.meal===m);newRecipe(es.map(e=>({name:e.name,serving:e.serving,qty:e.qty,amt:e.amt,unit:e.unit,pg:e.pg,foodId:e.foodId,base:e.base||Object.fromEntries(N.map(k=>[k,num(e[k])/(num(e.qty)||1)]))})),'My usual '+m.toLowerCase())}
 async function onCode(code){
   code=normCode(code);if(!code)return;
   if(navigator.vibrate)try{navigator.vibrate(60)}catch(e){}
@@ -549,13 +571,33 @@ function openOffSearch(q){
   if(q){$('#offQ').value=q;runOffSearch(q);return}
   setTimeout(()=>{const i=$('#offQ');i&&i.focus()},300);
 }
+const SING=w=>w.replace(/(ies)$/,'y').replace(/(oes|ches|shes|xes)$/,m=>m.slice(0,-2)).replace(/([^s])s$/,'$1');
+function rankScore(f,q){
+  const qw=q.toLowerCase().split(/[^a-z0-9ㄱ-힝]+/).filter(Boolean).map(SING),name=String(f.name||'').toLowerCase(),brand=String(f.brand||'').toLowerCase();
+  const nw=name.split(/[^a-z0-9ㄱ-힝]+/).filter(Boolean).map(SING),head=name.split(',')[0].split(/[^a-z0-9ㄱ-힝]+/).filter(Boolean).map(SING).join(' ');
+  const bw=brand.split(/[^a-z0-9ㄱ-힝]+/).filter(Boolean).map(SING),hay=new Set([...nw,...bw]);
+  const brandHit=qw.some(w=>bw.includes(w)||brand.replace(/\s/g,'')===w);
+  let s=f.source==='USDA'?({Foundation:34,'SR Legacy':36,'Survey (FNDDS)':40,Branded:6}[f.dt]??10):f.source==='Korean food database'?(f.brand?8:36):6;
+  if(brandHit)s+=45;
+  const hit=qw.filter(w=>hay.has(w)||name.includes(w)||brand.includes(w)).length;s-= (qw.length-hit)*25;
+  if(head===qw.join(' '))s+=30;else if(qw.length&&head.startsWith(qw[0]))s+=12;
+  if(/\braw\b/.test(name)&&!/cook|boil|fried|bake|grill|roast|dried/.test(q.toLowerCase()))s+=6;
+  s-=Math.max(0,nw.length-qw.length)*2.5;
+  if(/baby food|infant|formula/.test(name)&&!/baby|infant/.test(q.toLowerCase()))s-=30;
+  if(!f.brand&&f.source!=='USDA')s-=4;
+  return s;
+}
+const rankAll=(list,q)=>list.map((f,i)=>({f,i,s:rankScore(f,q)})).sort((a,b)=>b.s-a.s||a.i-b.i).map(o=>o.f);
 async function runOffSearch(q){
   $('#offRes').innerHTML='<div class="spin"></div>';
   const kw=koWanted(q);const[u,o,k]=await Promise.allSettled([usdaSearch(q),offSearch(q),kw?koSearch(q,15):Promise.resolve([])]);
-  const ks=k.status==='fulfilled'?k.value:[],us=u.status==='fulfilled'?u.value:[],os=o.status==='fulfilled'?o.value:[];ctx.offRes=[...ks,...us,...os];
-  const row=(f,i)=>`<button class="item" data-off="${i}"><span class="t"><b>${esc(f.name)}${f.brand?' · '+esc(f.brand):''}</b><small>${esc(f.serving)} · P ${R(f.protein)} · C ${R(f.carbs)} · F ${R(f.fat)}</small></span><span class="kc">${fmt(f.cal)}</span></button>`;
-  const sec=(t,arr,off,st)=>`<h3 style="font-size:15px;margin:16px 4px 4px;color:var(--mute)">${t}</h3>`+(st==='rejected'?`<div class="empty" style="padding:6px 4px">${t.startsWith('USDA')&&usdaKey()==='DEMO_KEY'?'USDA is busy on the shared key. Add your own free key under Goals.':'Could not reach it. Check your connection.'}</div>`:arr.length?arr.map((f,i)=>row(f,i+off)).join(''):'<div class="empty" style="padding:6px 4px">Nothing found.</div>');
-  $('#offRes').innerHTML=(kw?sec('Korean food database',ks,0,k.status):'')+sec('USDA (whole foods and US brands)',us,ks.length,u.status)+sec('Open Food Facts (packaged foods)',os,ks.length+us.length,o.status);
+  const ks=k.status==='fulfilled'?k.value:[],us=u.status==='fulfilled'?u.value:[],os=o.status==='fulfilled'?o.value:[];ctx.offRes=rankAll([...ks,...us,...os],q);
+  const src=f=>f.source==='USDA'?(f.dt==='Branded'?'USDA brands':'USDA'):f.source==='Korean food database'?'Korean DB':'Open Food Facts';
+  const row=(f,i)=>`<button class="item" data-off="${i}"><span class="t"><b>${esc(f.name)}${f.brand?' · '+esc(f.brand):''}</b><small>${esc(f.serving)} · P ${R(f.protein)} · C ${R(f.carbs)} · F ${R(f.fat)} · ${src(f)}</small></span><span class="kc">${fmt(f.cal)}</span></button>`;
+  const mine=sortedFoods(q).sort((a,b)=>(b.uses||0)-(a.uses||0)||(b.lastUsed||0)-(a.lastUsed||0)).slice(0,5);
+  const h3=t=>`<h3 style="font-size:15px;margin:16px 4px 4px;color:var(--mute)">${t}</h3>`;
+  const warn=[u.status==='rejected'?(usdaKey()==='DEMO_KEY'?'USDA is busy on the shared key, so whole foods may be missing. Add your own free key under Goals.':'Could not reach USDA.'):'',o.status==='rejected'?'Could not reach Open Food Facts.':'',kw&&k.status==='rejected'?'Could not load the Korean database.':''].filter(Boolean);
+  $('#offRes').innerHTML=(mine.length?h3('My foods')+mine.map(f=>foodRow(f,'data-mine')).join(''):'')+h3('Best matches')+(warn.length?`<div class="empty" style="padding:6px 4px">${warn.join(' ')}</div>`:'')+(ctx.offRes.length?ctx.offRes.slice(0,60).map(row).join(''):'<div class="empty" style="padding:6px 4px">Nothing found.</div>');
 }
 /* ---------- backup ---------- */
 function exportData(){
@@ -587,16 +629,17 @@ document.addEventListener('click',e=>{
   if(b.dataset.mrec)return mealToRecipe(b.dataset.mrec);
   if(b.dataset.ring){syncRD();RD.ings.splice(+b.dataset.ring,1);return openRecipe()}
   if(b.dataset.ipick){const f=S.foods.find(x=>x.id===b.dataset.ipick);if(f)pickIng(f);return}
-  if(b.dataset.ires){const f=ctx.ingRes&&ctx.ingRes[+b.dataset.ires];if(f)pickIng(f);return}
+  if(b.dataset.ires){const f=ctx.ingRes&&ctx.ingRes[+b.dataset.ires];if(f){b.disabled=true;usdaPortions(f).then(pickIng)}return}
   if(b.dataset.add)return openAdd(b.dataset.add);
   if(b.dataset.entry){const en=entries(S.date).find(x=>x.id===b.dataset.entry);if(en){ctx={meal:en.meal};const fd=S.foods.find(f=>f.id===en.foodId);openLog(fd||{...en.base,name:en.name,serving:en.serving,id:en.foodId},en)}return}
   if(b.dataset.food){const f=S.foods.find(x=>x.id===b.dataset.food);if(f){ctx={meal:defMeal()};openLog(f)}return}
-  if(b.dataset.off){const f=ctx.offRes&&ctx.offRes[+b.dataset.off];if(f)openFoodForm(f,{log:true,title:'Check and save',msg:`From ${f.source||'the database'}, per ${f.serving}. Check the numbers, then save.`});return}
+  if(b.dataset.mine){const f=S.foods.find(x=>x.id===b.dataset.mine);if(f)openLog(f);return}
+  if(b.dataset.off){const f0=ctx.offRes&&ctx.offRes[+b.dataset.off];if(f0){b.disabled=true;usdaPortions(f0).then(f=>openFoodForm(f,{log:true,title:'Check and save',msg:`From ${f.source||'the database'}, per ${f.serving}. Check the numbers, then save.`}))}return}
   if(b.dataset.chain)return openChain(b.dataset.chain);
   if(b.dataset.ritem){const ch=ctx.chain,it=ch&&ch.items[+b.dataset.ritem];if(it)openLog(restFood(ch,it));return}
   if(b.dataset.pick){const f=S.foods.find(x=>x.id===b.dataset.pick);if(f)openLog(f);return}
   if(b.dataset.q){const i=$('#qty'),u=$('#unit').value,st=u==='serv'?.25:u==='oz'||u==='floz'?.5:10;i.value=Math.round(Math.max(st,num(i.value)+parseFloat(b.dataset.q)*st)*100)/100;updFacts();return}
-  if(b.dataset.serv){$('#unit').value='serv';$('#qty').value=b.dataset.serv;updFacts();return}
+  if(b.dataset.serv){const un=$('#unit');if(!unitPort(un.value))un.value=ctx.ports&&ctx.ports.length?'p0':'serv';$('#qty').value=b.dataset.serv;updFacts();return}
   const a=b.dataset.act;if(!a)return;
   if(a==='scanLive')return openScanner();
   if(a==='photo'){stopScan();return $('#cam').click()}
@@ -612,9 +655,9 @@ document.addEventListener('click',e=>{
   if(a==='restoreFile')return $('#restoreIn').click();
   if(a==='restorePaste'){$('#bmsg').textContent=importData($('#pasteIn').value);return}
   if(a==='manual')return openFoodForm(null,{log:true});
-  if(a==='doLog'){applySW();const q=r1x(curQty());if(!q)return;const d=$('#ldate').value||S.date;logFood(ctx.food,q,$('#meal').value,d,num($('#qty').value),$('#unit').value);S.date=d;S.tab='today';closeSheet();return render()}
-  if(a==='saveEntry'){applySW();const q=r1x(curQty());if(!q)return;const en=ctx.entry,f=ctx.food,un=$('#unit').value,am=num($('#qty').value);
-    setDay(S.date,entries(S.date).map(x=>{if(x.id!==en.id)return x;const y={...x,qty:q,meal:$('#meal').value};delete y.amt;delete y.unit;if(un!=='serv'){y.amt=am;y.unit=un}N.forEach(k=>y[k]=r1(num((x.base||f)[k])*q));return y}));return closeSheet()}
+  if(a==='doLog'){applySW();const q=r1x(curQty());if(!q)return;const d=$('#ldate').value||S.date;const[uu,pg]=unitSave($('#unit').value);logFood(ctx.food,q,$('#meal').value,d,num($('#qty').value),uu,pg);S.date=d;S.tab='today';closeSheet();return render()}
+  if(a==='saveEntry'){applySW();const q=r1x(curQty());if(!q)return;const en=ctx.entry,f=ctx.food,[un,pg]=unitSave($('#unit').value),am=num($('#qty').value);
+    setDay(S.date,entries(S.date).map(x=>{if(x.id!==en.id)return x;const y={...x,qty:q,meal:$('#meal').value};delete y.amt;delete y.unit;delete y.pg;if(un!=='serv'){y.amt=am;y.unit=un;if(pg)y.pg=pg}N.forEach(k=>y[k]=r1(num((x.base||f)[k])*q));return y}));return closeSheet()}
   if(a==='delEntry'){if(b.dataset.sure){setDay(S.date,entries(S.date).filter(x=>x.id!==ctx.entry.id));return closeSheet()}b.dataset.sure=1;b.textContent='Tap again to remove';return}
   if(a==='editFood'){const f=S.foods.find(f=>f.id===ctx.food.id);return f&&f.isRecipe?editRecipe(f):openFoodForm(f,{})}
   if(a==='ringAdd'){syncRD();return openIngPicker()}
@@ -627,7 +670,7 @@ document.addEventListener('click',e=>{
 });
 $('#scrim').addEventListener('click',closeSheet);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
-document.addEventListener('change',e=>{if(ctx.form&&e.target.name==='servingG'&&e.target.form&&e.target.form.id==='ff'&&!ctx.form.w){const w=num(e.target.value),fm=e.target.form;if(w>0){ctx.form.w=w;N.forEach(k=>ctx.form.base[k]=num(fm.elements[k]&&fm.elements[k].value))}}if(e.target.id==='unit'){const u=e.target.value,i=$('#qty'),w=servW(ctx.food)||num($('#sw')&&$('#sw').value);const q=curQty.prev??1;if(w){i.value=u==='serv'?r1(q):u==='oz'?r1(q*w/28.3495):u==='floz'?r1(q*w/29.5735):R(q*w)}updFacts()}});
+document.addEventListener('change',e=>{if(ctx.form&&e.target.name==='servingG'&&e.target.form&&e.target.form.id==='ff'&&!ctx.form.w){const w=num(e.target.value),fm=e.target.form;if(w>0){ctx.form.w=w;N.forEach(k=>ctx.form.base[k]=num(fm.elements[k]&&fm.elements[k].value))}}if(e.target.id==='unit'){const u=e.target.value,i=$('#qty'),w=servW(ctx.food)||num($('#sw')&&$('#sw').value);const q=curQty.prev??1;const pp=unitPort(u);if(w){i.value=pp?r1(q*w/pp.g):u==='serv'?r1(q):u==='oz'?r1(q*w/28.3495):u==='floz'?r1(q*w/29.5735):R(q*w)}updFacts()}});
 document.addEventListener('input',e=>{
   if(e.target.id==='qty')updFacts();
   if(ctx.form&&e.target.form&&e.target.form.id==='ff'){const fm=e.target.form,nm=e.target.name,F=ctx.form;
