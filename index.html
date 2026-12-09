@@ -210,8 +210,8 @@ function rToday(){
 const qtyText=(q,s,e)=>e&&e.unit&&e.unit!=='serv'?`${r1(e.amt)} ${e.unit}`:`${r1(q)} × ${s||'serving'}`;
 const servW=f=>{if(num(f.servingG))return num(f.servingG);const m=String(f.serving||'').match(/([\d.]+)\s*(g|ml|mL)\b/);return m?parseFloat(m[1]):0};
 const pLabel=p=>/\d\s*(g|ml)\b/i.test(p.l)?p.l:`${p.l} (${R(p.g)} g)`;
-const ports=f=>(Array.isArray(f.portions)?f.portions:[]).filter(p=>p&&p.l&&num(p.g)>0);
-function cleanPorts(list){const seen=new Set(),out=[];list.forEach(p=>{let l=String(p.l||'').replace(/\([^)]*\)/g,'').replace(/\s+/g,' ').replace(/^1\s+(?=\D)/,'').replace(/[\s,]+$/,'').trim();const g=Math.round(num(p.g)*10)/10;if(!l||!g||/quantity not specified|guideline|^nfs$/i.test(l))return;const k=l.toLowerCase();if(seen.has(k))return;seen.add(k);out.push({l,g})});
+const ports=f=>(Array.isArray(f.portions)?f.portions:[]).filter(p=>p&&p.l&&num(p.g)>0).map(p=>{const m=String(p.l).match(/([\d.]+)\s*g\b/i);return m&&parseFloat(m[1])>0?{...p,g:parseFloat(m[1])}:p});
+function cleanPorts(list){const seen=new Set(),out=[];list.forEach(p=>{let l=String(p.l||'').replace(/\([^)]*\)/g,'').replace(/\s+/g,' ').replace(/^1\s+(?=\D)/,'').replace(/[\s,]+$/,'').trim();const lg=String(p.l||'').match(/([\d.]+)\s*g\b/i);const g=Math.round((lg?parseFloat(lg[1]):num(p.g))*10)/10;if(!l||!g||/quantity not specified|guideline|^nfs$/i.test(l))return;const k=l.toLowerCase();if(seen.has(k))return;seen.add(k);out.push({l,g})});
   out.sort((a,b)=>(/medium/i.test(b.l)?1:0)-(/medium/i.test(a.l)?1:0));return out.slice(0,8)}
 // Standard portion weights (USDA household measures) for common whole foods, used when a database gives none.
 const MEAT=[['3 oz',85],['4 oz',113],['6 oz',170]];
@@ -344,7 +344,7 @@ function openLog(food,entry,ing){
   const units=P.map((p,i)=>['p'+i,pLabel(p)]).concat([['serv',per100?'× '+food.serving:'servings']]).concat(w?[[wu,wu==='ml'?'ml':'grams'],...(wu==='g'?[['oz','ounces']]:[['floz','fl oz']])]:[]);
   openSheet(ing?'Ingredient amount':entry?'Edit entry':'Log food',`<h3 style="font-size:18px">${esc(food.name)}</h3><p class="note">${esc(food.brand||'')}${food.brand?' · ':''}per ${esc(food.serving||'serving')}</p>
   <div class="card" style="margin-top:12px"><label class="f">How much did you have?</label><div class="step" style="margin-top:6px;flex-wrap:wrap"><button class="add" data-q="-1" aria-label="Less">−</button><input id="qty" inputmode="decimal" value="${amt}" aria-label="Amount" style="flex:1 1 0;min-width:0;width:auto"><button class="add" data-q="1" aria-label="More">+</button><select id="unit" aria-label="Unit" style="${P.length?'flex:1 0 100%;width:100%':'width:auto;flex:none'}">${units.map(([v,l])=>`<option value="${v}" ${v===unit?'selected':''}>${l}</option>`).join('')}</select></div>
-  <div class="minis" style="margin:10px 0 0">${[['½',.5],['1',1],['1½',1.5],['2',2],['3',3]].map(([l,v])=>`<button class="chip" type="button" data-serv="${v}">${l}${P.length?'':' serving'+(v>1?'s':'')}</button>`).join('')}</div>
+  <p class="note" id="tot" style="margin:8px 0 0;font-weight:600"></p><div class="minis" style="margin:10px 0 0">${[['½',.5],['1',1],['1½',1.5],['2',2],['3',3]].map(([l,v])=>`<button class="chip" type="button" data-serv="${v}">${l}${P.length?'':' serving'+(v>1?'s':'')}</button>`).join('')}</div>
   ${w?(P.length||per100?'':`<p class="note" id="wnote">1 serving = ${esc(food.serving||'')}${num(food.servingG)?` (${num(food.servingG)} g)`:''}</p>`):`<label class="f" style="margin-top:12px">Know the weight? 1 serving = ? grams<input id="sw" inputmode="decimal" placeholder="optional, e.g. 150"></label>`}
   ${ing?'':`<label class="f" style="margin-top:12px">Meal<select id="meal">${MEALS.map(m=>`<option ${m===meal?'selected':''}>${m}</option>`).join('')}</select></label>`}
   ${entry||ing?'':`<label class="f" style="margin-top:12px">Day<input type="date" id="ldate" value="${S.date}" max="${today()}" min="${MINDATE}"></label>`}
@@ -359,7 +359,9 @@ const unitSave=u=>{const p=unitPort(u);return p?[pLabel(p),p.g]:[u,0]};
 function curQty(){const a=num($('#qty').value),u=$('#unit').value,f=ctx.food,w=servW(f)||num($('#sw')&&$('#sw').value);if(u==='serv')return a;if(!w)return 0;const p=unitPort(u);if(p)return a*p.g/w;return u==='oz'?a*28.3495/w:u==='floz'?a*29.5735/w:a/w}
 const r1x=n=>Math.round(n*1000)/1000;
 function applySW(){const s=$('#sw');const v=s&&num(s.value);if(!v)return;ctx.food={...ctx.food,servingG:v};if(ctx.food.id&&S.foods.some(f=>f.id===ctx.food.id))saveFood({...S.foods.find(f=>f.id===ctx.food.id),servingG:v})}
-function updFacts(){const q=curQty(),f=ctx.food;curQty.prev=q;$('#facts').innerHTML=N.map(k=>`<div><b>${fmt(num(f[k])*q)}</b><small>${k==='cal'?'kcal':LBL[k]+' '+U[k]}</small></div>`).join('')}
+function updFacts(){const q=curQty(),f=ctx.food;curQty.prev=q;
+  const w=servW(f)||num($('#sw')&&$('#sw').value),tl=$('#tot');if(tl){const per100=/^100\s*(g|ml)$/i.test(String(f.serving||'').trim());
+    const su=servU(f);tl.textContent=!q?'':per100&&w?`= ${R(q*w)} ${su} total`:`= ${Math.round(q*100)/100} serving${q===1?'':'s'}`+(w?` (${R(q*w)} ${su})`:'')}$('#facts').innerHTML=N.map(k=>`<div><b>${fmt(num(f[k])*q)}</b><small>${k==='cal'?'kcal':LBL[k]+' '+U[k]}</small></div>`).join('')}
 
 function openFoodForm(f,opts){
   f=f||{};ctx.form={opts:opts||{},id:f.id||'',src:f,w:servW(f),base:Object.fromEntries(N.map(k=>[k,num(f[k])]))};
@@ -408,7 +410,7 @@ function offToFood(p){
     fiber:r1(g('fiber')),sugar:r1(g('sugars')),sodium:R(g('sodium')*1000)};
   const sq=num(p.serving_quantity);
   if(hasServ&&sq>0)f.servingG=sq;
-  if(!hasServ&&sq>0&&p.serving_size)f.portions=[{l:String(p.serving_size).trim(),g:sq}];
+  if(!hasServ&&sq>0&&p.serving_size)f.portions=cleanPorts([{l:String(p.serving_size).trim(),g:sq}]);
   return f;
 }
 async function offGet(code){
@@ -664,7 +666,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.chain)return openChain(b.dataset.chain);
   if(b.dataset.ritem){const ch=ctx.chain,it=ch&&ch.items[+b.dataset.ritem];if(it)openLog(restFood(ch,it));return}
   if(b.dataset.pick){const f=S.foods.find(x=>x.id===b.dataset.pick);if(f)openLog(f);return}
-  if(b.dataset.q){const i=$('#qty'),u=$('#unit').value,st=u==='serv'?.25:u==='oz'||u==='floz'?.5:10;i.value=Math.round(Math.max(st,num(i.value)+parseFloat(b.dataset.q)*st)*100)/100;updFacts();return}
+  if(b.dataset.q){const i=$('#qty'),u=$('#unit').value,st=u==='serv'?.25:/^p\d/.test(u)?.5:u==='oz'||u==='floz'?.5:10;i.value=Math.round(Math.max(st,num(i.value)+parseFloat(b.dataset.q)*st)*100)/100;updFacts();return}
   if(b.dataset.serv){const un=$('#unit');if(!unitPort(un.value))un.value=ctx.ports&&ctx.ports.length?'p0':'serv';$('#qty').value=b.dataset.serv;updFacts();return}
   const a=b.dataset.act;if(!a)return;
   if(a==='scanLive')return openScanner();
@@ -696,7 +698,7 @@ document.addEventListener('click',e=>{
 });
 $('#scrim').addEventListener('click',closeSheet);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
-document.addEventListener('change',e=>{if(ctx.form&&e.target.name==='servingG'&&e.target.form&&e.target.form.id==='ff'&&!ctx.form.w){const w=num(e.target.value),fm=e.target.form;if(w>0){ctx.form.w=w;N.forEach(k=>ctx.form.base[k]=num(fm.elements[k]&&fm.elements[k].value))}}if(e.target.id==='unit'){const u=e.target.value,i=$('#qty'),w=servW(ctx.food)||num($('#sw')&&$('#sw').value);const q=curQty.prev??1;const pp=unitPort(u);if(w){i.value=pp?r1(q*w/pp.g):u==='serv'?r1(q):u==='oz'?r1(q*w/28.3495):u==='floz'?r1(q*w/29.5735):R(q*w)}updFacts()}});
+document.addEventListener('change',e=>{if(ctx.form&&e.target.name==='servingG'&&e.target.form&&e.target.form.id==='ff'&&!ctx.form.w){const w=num(e.target.value),fm=e.target.form;if(w>0){ctx.form.w=w;N.forEach(k=>ctx.form.base[k]=num(fm.elements[k]&&fm.elements[k].value))}}if(e.target.id==='unit'){const u=e.target.value,i=$('#qty'),w=servW(ctx.food)||num($('#sw')&&$('#sw').value);const q=curQty.prev??1;const pp=unitPort(u);if(w){i.value=pp?Math.round(q*w/pp.g*100)/100:u==='serv'?Math.round(q*100)/100:u==='oz'?r1(q*w/28.3495):u==='floz'?r1(q*w/29.5735):R(q*w)}updFacts()}});
 document.addEventListener('input',e=>{
   if(e.target.id==='qty')updFacts();
   if(ctx.form&&e.target.form&&e.target.form.id==='ff'){const fm=e.target.form,nm=e.target.name,F=ctx.form;
