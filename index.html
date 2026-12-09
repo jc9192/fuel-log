@@ -146,13 +146,13 @@ const normCode=c=>{c=String(c||'').replace(/\D/g,'');return c.length===13&&c[0]=
 const nid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const defMeal=()=>{const h=new Date().getHours();return h<11?'Breakfast':h<16?'Lunch':h<21?'Dinner':'Snacks'};
 
-let S={date:today(),tab:'today',goals:{...DEF},foods:[],days:{},ready:false,local:false,note:''};
+let S={date:today(),tab:'today',goals:{...DEF},foods:[],days:{},weights:{},ready:false,local:false,note:''};
 const db=null,prof=null;let pendingCode='';
 const q={};const serial=(k,fn)=>(q[k]=(q[k]||Promise.resolve()).catch(()=>{}).then(fn));
 
 /* ---------- storage ---------- */
-function saveLocal(){if(!S.local)return;try{localStorage.setItem('fuel-v1',JSON.stringify({goals:S.goals,foods:S.foods,days:S.days}))}catch(e){}}
-function loadLocal(){try{const o=JSON.parse(localStorage.getItem('fuel-v1')||'null');if(o){S.goals={...DEF,...o.goals};S.foods=o.foods||[];S.days=o.days||{}}}catch(e){}}
+function saveLocal(){if(!S.local)return;try{localStorage.setItem('fuel-v1',JSON.stringify({goals:S.goals,foods:S.foods,days:S.days,weights:S.weights}))}catch(e){}}
+function loadLocal(){try{const o=JSON.parse(localStorage.getItem('fuel-v1')||'null');if(o){S.goals={...DEF,...o.goals};S.foods=o.foods||[];S.days=o.days||{};S.weights=o.weights||{}}}catch(e){}}
 function fail(e){S.note=e&&e.code==='quota_exceeded'?'Storage is full. Delete some old foods to keep saving.':'Could not save that change. Check your connection and try again.';render()}
 function saveFood(f){
   f={...f};if(!f.id)f.id=nid('f');f.updated=Date.now();
@@ -162,11 +162,12 @@ function saveFood(f){
 }
 function delFood(id){S.foods=S.foods.filter(f=>f.id!==id);if(db)serial('f'+id,()=>prof.collection('foods').doc(id).delete()).catch(fail);else saveLocal()}
 function setDay(date,entries){
-  S.days[date]={date,entries};render();
+  S.days[date]={...(S.days[date]||{}),date,entries};render();
   if(db)serial('d'+date,()=>prof.collection('days').doc(date).set({date,entries})).catch(fail);else saveLocal();
 }
 function saveGoals(g){S.goals=g;if(db)serial('p',()=>prof.set({goals:g})).catch(fail);else saveLocal()}
 const entries=d=>(S.days[d]&&S.days[d].entries)||[];
+function effGoals(d){const g={...S.goals};if(S.days[d]&&S.days[d].train){g.cal+=num(g.trainCal);g.carbs+=num(g.trainCarb)}return g}
 function totals(d){const t={};N.forEach(k=>t[k]=0);entries(d).forEach(e=>N.forEach(k=>t[k]+=num(e[k])));return t}
 
 function logFood(food,qty,meal,date,amt,unit){
@@ -190,13 +191,14 @@ function rToday(){
   $('#top').innerHTML=`<button class="datebtn" id="prev" aria-label="Previous day" ${d<=MINDATE?'disabled':''}>‹</button>
   <div class="dt"><h1>${esc(lab)}</h1><small>${esc(dt.toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'}))}</small></div>
   <button class="datebtn" id="next" aria-label="Next day" ${isT?'disabled':''}>›</button>`;
-  const t=totals(d),g=S.goals,left=g.cal-t.cal,pc=Math.min(1,t.cal/(g.cal||1)),C=2*Math.PI*64;
+  const t=totals(d),g=effGoals(d),train=!!(S.days[d]&&S.days[d].train),left=g.cal-t.cal,pc=Math.min(1,t.cal/(g.cal||1)),C=2*Math.PI*64;
   const bar=(k,col)=>`<div class="bar"><div class="row"><b>${LBL[k]}</b><span>${fmt(t[k])} / ${fmt(g[k])} g</span></div><div class="trk"><i style="width:${Math.min(100,t[k]/(g[k]||1)*100)}%;background:${col}"></i></div></div>`;
   const mini=k=>{const over=k!=='fiber'&&t[k]>g[k];return `<span class="chip ${over?'over':''}">${LBL[k]} ${fmt(t[k])}${U[k]} / ${fmt(g[k])}</span>`};
   let h=`<section class="hero"><div class="ring"><svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="64" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="14"/>
   <circle cx="75" cy="75" r="64" fill="none" stroke="${left<0?'#ff8a73':'#c6f06b'}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-pc)}" style="transition:stroke-dashoffset .5s"/></svg>
   <div class="in"><span class="big num">${fmt(Math.abs(left))}</span><span class="lab">${left<0?'kcal over':'kcal left'}</span><span class="lab">${fmt(t.cal)} eaten</span></div></div>
   <div class="bars">${bar('protein','#ff7a62')}${bar('carbs','#f2bd55')}${bar('fat','#7fb2f5')}</div></section>
+  <div class="minis"><button class="chip" data-act="train" style="${train?'background:var(--field);color:var(--fieldInk);border-color:var(--field)':''}">${train?'✓ Training day':'Training day?'}${num(S.goals.trainCal)?` +${fmt(S.goals.trainCal)} kcal`:''}</button>${S.weights[d]?`<span class="chip">${esc(S.weights[d])} lb</span>`:`<button class="chip" data-act="wlog">Log weight</button>`}</div>
   <div class="minis">${mini('satfat')}${mini('fiber')}${mini('sugar')}${mini('sodium')}</div>`;
   MEALS.forEach(m=>{
     const es=entries(d).filter(e=>e.meal===m),k=es.reduce((a,e)=>a+num(e.cal),0);
@@ -230,19 +232,49 @@ function rHist(){
   const logged=d=>entries(d).length>0;
   const avg=(n)=>{const ds=[];for(let i=0;i<n;i++){const d=addD(today(),-i);if(logged(d))ds.push(totals(d))}const a={};N.forEach(k=>a[k]=ds.length?ds.reduce((s,t)=>s+t[k],0)/ds.length:0);return[a,ds.length]};
   const[a7,n7]=avg(7),[a30,n30]=avg(30);
-  $('#main').innerHTML=`<div class="card"><h2>Calories, last 14 days</h2><p class="note">Bars turn red when you went over your ${fmt(g.cal)} kcal goal.</p>
-  <div class="hist">${days.map((d,i)=>`<div class="col" title="${esc(d)}: ${fmt(cals[i])} kcal"><i class="${!logged(d)?'none':cals[i]>g.cal?'over':''}" style="height:${cals[i]/mx*100}%"></i></div>`).join('')}
+  $('#main').innerHTML=`<div class="card"><h2>Calories, last 14 days</h2><p class="note">Bars turn red when you went over that day's goal (${fmt(g.cal)} kcal, more on training days).</p>
+  <div class="hist">${days.map((d,i)=>`<div class="col" title="${esc(d)}: ${fmt(cals[i])} kcal"><i class="${!logged(d)?'none':cals[i]>effGoals(d).cal?'over':''}" style="height:${cals[i]/mx*100}%"></i></div>`).join('')}
   <div class="goal" style="bottom:${g.cal/mx*100}%"><span>goal</span></div></div>
   <div class="dl">${days.map(d=>`<span>${pd(d).toLocaleDateString(undefined,{weekday:'narrow'})}<br>${pd(d).getDate()}</span>`).join('')}</div></div>
   <div class="card"><h2>Daily averages</h2><p class="note">Only days with something logged count.</p>
   <table><thead><tr><th></th><th>7 days</th><th>30 days</th><th>Goal</th></tr></thead><tbody>
   ${N.map(k=>`<tr><td>${LBL[k]}</td><td>${n7?fmt(a7[k]):'–'}</td><td>${n30?fmt(a30[k]):'–'}</td><td>${fmt(g[k])} ${U[k]}</td></tr>`).join('')}
-  <tr><td>Days logged</td><td>${n7}</td><td>${n30}</td><td></td></tr></tbody></table></div>`;
+  <tr><td>Days logged</td><td>${n7}</td><td>${n30}</td><td></td></tr></tbody></table></div>${weightCard()}`;
+  drawWeight();
 }
+function weightCard(){
+  const g=S.goals,ws=Object.entries(S.weights).sort(),last=ws.length?ws[ws.length-1]:null;
+  const avg7=(()=>{const c=ws.filter(([d])=>d>addD(today(),-7));return c.length?c.reduce((s,[,v])=>s+v,0)/c.length:null})();
+  const start=num(g.startW)||(ws[0]&&ws[0][1])||0,goal=num(g.goalW);
+  const lost=start&&avg7?start-avg7:0,pct=start&&goal&&start!==goal?Math.max(0,Math.min(100,lost/(start-goal)*100)):0;
+  return `<div class="card"><h2>Weight</h2>
+  <form id="wform" class="step" style="margin-top:10px"><input id="wIn" inputmode="decimal" placeholder="Today's weight (lb)" aria-label="Today's weight in pounds" value="${S.weights[today()]||''}" style="font-size:16px;font-family:Inter"><button class="btn" style="flex:none">Save</button></form>
+  ${ws.length?`<div class="facts" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div><b>${avg7?r1(avg7):'–'}</b><small>7-day avg lb</small></div><div><b>${start?(lost>=0?'−':'+')+r1(Math.abs(lost)):'–'}</b><small>since start</small></div><div><b>${goal?fmt(goal):'–'}</b><small>goal lb</small></div></div>
+  ${goal&&start?`<div class="trk" style="background:var(--track);margin-top:12px"><i style="width:${pct}%;background:var(--field)"></i></div><p class="note">${R(pct)}% of the way from ${fmt(start)} to ${fmt(goal)} lb.</p>`:''}
+  <div class="fig" style="min-height:160px;margin-top:10px"><svg id="wsvg" aria-label="Weight trend"></svg></div><p class="note">Dots are weigh-ins; the line is the 7-day average. Daily weight swings with water, so watch the line.</p>`:'<p class="note">Weigh in a few mornings a week. The 7-day average shows the real trend.</p>'}</div>`;
+}
+function drawWeight(){
+  const s=$('#wsvg');if(!s)return;
+  const draw=()=>{const ws=Object.entries(S.weights).sort().filter(([d])=>d>=addD(today(),-90));if(!ws.length)return;
+    const W=s.clientWidth,H=s.clientHeight,p=24,t0=pd(ws[0][0]).getTime(),t1=Math.max(pd(today()).getTime(),t0+864e5);
+    const goal=num(S.goals.goalW),vals=ws.map(w=>w[1]),lo=Math.min(...vals)-1,hi=Math.max(...vals)+1;
+    const x=d=>p+(pd(d).getTime()-t0)/(t1-t0)*(W-2*p),y=v=>8+(hi-v)/(hi-lo||1)*(H-28);
+    const avg=ws.map(([d])=>{const c=ws.filter(([e])=>e<=d&&e>addD(d,-7));return[d,c.reduce((s,[,v])=>s+v,0)/c.length]});
+    s.innerHTML=`${ws.map(([d,v])=>`<circle cx="${x(d)}" cy="${y(v)}" r="3" fill="var(--mute)" opacity=".6"/>`).join('')}
+    <polyline fill="none" stroke="var(--field)" stroke-width="3" stroke-linejoin="round" points="${avg.map(([d,v])=>x(d)+','+y(v)).join(' ')}"/>
+    <text x="${p}" y="${H-4}" font-size="11" fill="var(--mute)">${pd(ws[0][0]).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</text>
+    <text x="${W-p}" y="${H-4}" font-size="11" fill="var(--mute)" text-anchor="end">Today</text>
+    <text x="${W-p}" y="16" font-size="11" fill="var(--mute)" text-anchor="end">${r1(hi-1)} lb</text>`};
+  if(window.wro)wro.disconnect();window.wro=new ResizeObserver(draw);wro.observe(s);
+}
+function saveWeight(v,d){d=d||today();if(num(v))S.weights[d]=r1(num(v));else delete S.weights[d];saveLocal();render()}
 function rGoals(){
   $('#top').innerHTML='<h1>Daily goals</h1>';
   const g=S.goals;
   $('#main').innerHTML=`<form class="card" id="gform"><div class="grid2">${N.map(k=>`<label class="f">${LBL[k]} (${U[k]})<input inputmode="decimal" name="${k}" value="${esc(g[k])}"></label>`).join('')}</div>
+  <h2 style="margin-top:18px">Training days</h2><p class="note">Tap "Training day" on the Today screen for long runs and workouts, and these get added to that day's goals.</p>
+  <div class="grid2" style="margin-top:8px"><label class="f">Extra calories<input inputmode="decimal" name="trainCal" value="${esc(g.trainCal??250)}"></label><label class="f">Extra carbs (g)<input inputmode="decimal" name="trainCarb" value="${esc(g.trainCarb??60)}"></label></div>
+  <h2 style="margin-top:18px">Weight</h2><div class="grid2" style="margin-top:8px"><label class="f">Starting weight (lb)<input inputmode="decimal" name="startW" value="${esc(g.startW||'')}"></label><label class="f">Goal weight (lb)<input inputmode="decimal" name="goalW" value="${esc(g.goalW||'')}"></label></div>
   <p class="note" id="split"></p><div class="btns"><button class="btn">Save goals</button></div><p class="note" id="gsaved"></p></form>
   <form class="card" id="keyForm"><h2>Food databases</h2><p class="note">Scans and searches check your own foods first, then Open Food Facts and the USDA database. USDA works with a shared key that runs out quickly. A free personal key from <a href="https://fdc.nal.usda.gov/api-key-signup" target="_blank" rel="noopener">fdc.nal.usda.gov</a> removes the limit.</p><label class="f" style="margin-top:10px">USDA API key<input id="usdaKey" autocomplete="off" value="${esc(usdaKey()==='DEMO_KEY'?'':usdaKey())}" placeholder="Using the shared key"></label><div class="btns"><button class="btn alt">Save key</button></div><p class="note" id="kmsg"></p></form>
   <div class="card"><h2>Backup</h2><p class="note">Your log is stored on this phone only. Save a backup file to iCloud Drive now and then, and restore it on a new phone. Restoring merges with what's here.</p><div class="btns"><button class="btn" type="button" data-act="backup">Save backup</button><button class="btn alt" type="button" data-act="restore">Restore</button></div><p class="note" id="bmsg"></p></div>
@@ -250,7 +282,7 @@ function rGoals(){
   const upd=()=>{const f=new FormData($('#gform'));const p=num(f.get('protein'))*4,c=num(f.get('carbs'))*4,fa=num(f.get('fat'))*9,s=p+c+fa||1;
     $('#split').textContent=`Macros add up to ${fmt(p+c+fa)} kcal: ${R(p/s*100)}% protein, ${R(c/s*100)}% carbs, ${R(fa/s*100)}% fat.`};
   upd();$('#gform').addEventListener('input',upd);
-  $('#gform').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target),o={};N.forEach(k=>o[k]=num(f.get(k))||DEF[k]);saveGoals(o);$('#gsaved').textContent='Saved.'});
+  $('#gform').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target),o={};N.forEach(k=>o[k]=num(f.get(k))||DEF[k]);['trainCal','trainCarb','startW','goalW'].forEach(k=>o[k]=num(f.get(k)));saveGoals(o);$('#gsaved').textContent='Saved.'});
 }
 
 /* ---------- sheet ---------- */
@@ -471,7 +503,7 @@ async function runOffSearch(q){
 }
 /* ---------- backup ---------- */
 function exportData(){
-  const blob=new Blob([JSON.stringify({app:'fuel-log',v:1,exported:new Date().toISOString(),goals:S.goals,foods:S.foods,days:S.days})],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({app:'fuel-log',v:1,exported:new Date().toISOString(),goals:S.goals,foods:S.foods,days:S.days,weights:S.weights})],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`fuel-log-backup-${today()}.json`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
   try{localStorage.setItem('fuel-lastbackup',today())}catch(e){}
 }
@@ -481,6 +513,8 @@ function importData(text){
   const byId=new Map(S.foods.map(f=>[f.id,f]));(o.foods||[]).forEach(f=>{if(f&&f.id&&f.name)byId.set(f.id,f)});S.foods=[...byId.values()];
   Object.entries(o.days||{}).forEach(([d,v])=>{if(!/^\d{4}-\d\d-\d\d$/.test(d)||!v||!Array.isArray(v.entries))return;const ids=new Set(entries(d).map(e=>e.id));S.days[d]={date:d,entries:[...entries(d),...v.entries.filter(e=>e&&!ids.has(e.id))]}});
   if(o.goals)S.goals={...DEF,...o.goals};
+  if(o.weights&&typeof o.weights==='object')Object.entries(o.weights).forEach(([d,v])=>{if(/^\d{4}-\d\d-\d\d$/.test(d)&&num(v))S.weights[d]=num(v)});
+  Object.entries(o.days||{}).forEach(([d,v])=>{if(v&&v.train&&S.days[d])S.days[d].train=true});
   saveLocal();render();return `Imported ${(o.foods||[]).length} foods and ${Object.keys(o.days||{}).length} days.`;
 }
 
@@ -506,6 +540,8 @@ document.addEventListener('click',e=>{
   if(a==='scanLive')return openScanner();
   if(a==='photo'){stopScan();return $('#cam').click()}
   if(a==='offSearch')return openOffSearch();
+  if(a==='train'){const d=S.date;S.days[d]={...(S.days[d]||{date:d,entries:[]}),train:!(S.days[d]&&S.days[d].train)};saveLocal();return render()}
+  if(a==='wlog')return openSheet('Log weight',`<form id="wform2" class="step"><input id="wIn2" inputmode="decimal" placeholder="Weight (lb)" aria-label="Weight in pounds" style="font-size:16px;font-family:Inter"><button class="btn" style="flex:none">Save</button></form><p class="note">Saved for ${esc(pd(S.date).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'}))}. Weigh in the morning before eating for the most consistent numbers.</p>`);
   if(a==='restaurants')return openRestaurants();
   if(a==='korean')return openKorean();
   if(a==='keepFood'){const f=saveFood(ctx.food);ctx.food=f;b.textContent='Saved to my foods';b.disabled=true;return}
@@ -534,6 +570,8 @@ document.addEventListener('input',e=>{
 document.addEventListener('submit',e=>{
   if(e.target.id==='keyForm'){e.preventDefault();try{const v=$('#usdaKey').value.trim();v?localStorage.setItem('fuel-usdakey',v):localStorage.removeItem('fuel-usdakey')}catch(er){}$('#kmsg').textContent='Saved.';return}
   if(e.target.id==='codeForm'){e.preventDefault();const c=$('#codeIn').value;stopScan();return onCode(c)}
+  if(e.target.id==='wform'){e.preventDefault();saveWeight($('#wIn').value);return}
+  if(e.target.id==='wform2'){e.preventDefault();saveWeight($('#wIn2').value,S.date);closeSheet();return}
   if(e.target.id==='koForm'){e.preventDefault();const q=$('#koQ').value.trim();if(q)runKorean(q);return}
   if(e.target.id==='offForm'){e.preventDefault();const q=$('#offQ').value.trim();if(q)runOffSearch(q);return}
   if(e.target.id!=='ff')return;e.preventDefault();
