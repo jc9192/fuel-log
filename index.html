@@ -297,10 +297,10 @@ function openAdd(meal){
   <button class="opt" data-act="restaurants"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3v8M4 3v5a3 3 0 006 0V3M7 11v10M17 3c-2 0-3 3-3 6s1 4 3 4v8"/></svg>Restaurants</button>
   <button class="opt" data-act="korean"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11h16a8 8 0 01-16 0zM9 7l2-4M14 7l3-4"/></svg>Korean foods</button>
   <button class="opt" data-act="manual"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Enter manually</button></div>
-  <input id="aq" type="search" placeholder="Search your foods" aria-label="Search your foods"><div class="list" id="alist"></div>`);
+  <form id="aForm"><input id="aq" type="search" enterkeyhint="search" placeholder="Search your foods or all databases" aria-label="Search foods"></form><div id="aall"></div><div class="list" id="alist"></div>`);
   fillAdd();
 }
-function fillAdd(){const fs=sortedFoods($('#aq')&&$('#aq').value).slice(0,40);$('#alist').innerHTML=fs.length?fs.map(f=>foodRow(f,'data-pick')).join(''):`<div class="empty" style="padding:12px 4px">${S.foods.length?'No foods match.':'No saved foods yet. Scan, search, or enter one above.'}</div>`}
+function fillAdd(){const q=($('#aq')&&$('#aq').value||'').trim();$('#aall').innerHTML=q?`<button class="btn alt" data-act="allq" style="width:100%;margin:10px 0 2px">Search all databases for “${esc(q)}”</button>`:'';const fs=sortedFoods($('#aq')&&$('#aq').value).slice(0,40);$('#alist').innerHTML=fs.length?fs.map(f=>foodRow(f,'data-pick')).join(''):`<div class="empty" style="padding:12px 4px">${S.foods.length?'No foods match.':'No saved foods yet. Scan, search, or enter one above.'}</div>`}
 
 function openLog(food,entry,ing){
   ctx.food=food;ctx.entry=entry||null;
@@ -365,7 +365,7 @@ function offToFood(p){
   const g=(k)=>{const v=hasServ?n[k+'_serving']:n[k+'_100g'];return num(v)};
   let cal=hasServ?n['energy-kcal_serving']:n['energy-kcal_100g'];
   if(cal==null){const kj=hasServ?n['energy-kj_serving']||n['energy_serving']:n['energy-kj_100g']||n['energy_100g'];cal=kj!=null?num(kj)/4.184:0}
-  const f={name:String(p.product_name_en||p.product_name||'').trim(),brand:String(p.brands||'').split(',')[0].trim(),
+  const f={name:String(p.product_name_en||p.product_name||'').trim(),brand:offBrand(p.brands),
     serving:hasServ?String(p.serving_size||'1 serving'):'100 g',barcode:normCode(p.code),
     cal:r1(num(cal)),protein:r1(g('proteins')),carbs:r1(g('carbohydrates')),fat:r1(g('fat')),satfat:r1(g('saturated-fat')),source:'Open Food Facts',
     fiber:r1(g('fiber')),sugar:r1(g('sugars')),sodium:R(g('sodium')*1000)};
@@ -380,8 +380,18 @@ async function offGet(code){
   }
   return null;
 }
+function offBrand(b){
+  let x=Array.isArray(b)?b[0]:String(b||'').split(',')[0];x=String(x||'').trim().replace(/^[a-z]{2}:/,'').replace(/-/g,' ');
+  return x&&x===x.toLowerCase()?x.replace(/\b\w/g,c=>c.toUpperCase()):x;
+}
+const tmo=(ms)=>{try{return AbortSignal.timeout(ms)}catch(e){return undefined}};
 async function offSearch(q){
-  const r=await fetch(`${OFF}/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=25&fields=${OFF_FIELDS}`);
+  // Fast search engine first (search.openfoodfacts.org), older search.pl as backup.
+  try{
+    const r=await fetch(`https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&page_size=30&fields=${OFF_FIELDS}`,{signal:tmo(8000)});
+    if(r.ok){const j=await r.json();const out=(j.hits||[]).map(offToFood).filter(f=>f.name&&(f.cal||f.protein||f.carbs||f.fat));if(out.length)return out}
+  }catch(e){}
+  const r=await fetch(`${OFF}/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=25&fields=${OFF_FIELDS}`,{signal:tmo(15000)});
   if(!r.ok)throw new Error('http '+r.status);const j=await r.json();
   return(j.products||[]).map(offToFood).filter(f=>f.name);
 }
@@ -534,8 +544,9 @@ async function handlePhoto(file){
   if(code)return onCode(code);
   openSheet('No barcode found',`<p>I couldn't find a barcode in that photo. Try again closer, with the barcode flat and in focus, or type the number.</p><div class="btns"><button class="btn" data-act="scanLive">Scan again</button></div><div class="btns"><button class="btn alt" data-act="manual">Enter manually</button></div>`);
 }
-function openOffSearch(){
+function openOffSearch(q){
   openSheet('Search all foods',`<form id="offForm" class="step"><input id="offQ" type="search" placeholder="e.g. banana, chicken breast, Red Bull" aria-label="Search all foods" style="font-size:16px;font-family:Inter"><button class="btn" style="flex:none">Search</button></form><div class="list" id="offRes"></div>`);
+  if(q){$('#offQ').value=q;runOffSearch(q);return}
   setTimeout(()=>{const i=$('#offQ');i&&i.focus()},300);
 }
 async function runOffSearch(q){
@@ -590,6 +601,7 @@ document.addEventListener('click',e=>{
   if(a==='scanLive')return openScanner();
   if(a==='photo'){stopScan();return $('#cam').click()}
   if(a==='offSearch')return openOffSearch();
+  if(a==='allq')return openOffSearch(($('#aq')&&$('#aq').value||'').trim());
   if(a==='train'){const d=S.date;S.days[d]={...(S.days[d]||{date:d,entries:[]}),train:!(S.days[d]&&S.days[d].train)};saveLocal();return render()}
   if(a==='wlog')return openSheet('Log weight',`<form id="wform2" class="step"><input id="wIn2" inputmode="decimal" placeholder="Weight (lb)" aria-label="Weight in pounds" style="font-size:16px;font-family:Inter"><button class="btn" style="flex:none">Save</button></form><p class="note">Saved for ${esc(pd(S.date).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'}))}. Weigh in the morning before eating for the most consistent numbers.</p>`);
   if(a==='restaurants')return openRestaurants();
@@ -636,6 +648,7 @@ document.addEventListener('submit',e=>{
   if(e.target.id==='iForm'){e.preventDefault();const q=$('#iQ').value.trim();if(q)runIngSearch(q);return}
   if(e.target.id==='rform'){e.preventDefault();return}
   if(e.target.id==='koForm'){e.preventDefault();const q=$('#koQ').value.trim();if(q)runKorean(q);return}
+  if(e.target.id==='aForm'){e.preventDefault();const q=$('#aq').value.trim();if(q)openOffSearch(q);return}
   if(e.target.id==='offForm'){e.preventDefault();const q=$('#offQ').value.trim();if(q)runOffSearch(q);return}
   if(e.target.id!=='ff')return;e.preventDefault();
   const[f,keep]=formFood();if(!f.name)return;
