@@ -325,15 +325,15 @@ function applySW(){const s=$('#sw');const v=s&&num(s.value);if(!v)return;ctx.foo
 function updFacts(){const q=curQty(),f=ctx.food;curQty.prev=q;$('#facts').innerHTML=N.map(k=>`<div><b>${fmt(num(f[k])*q)}</b><small>${k==='cal'?'kcal':LBL[k]+' '+U[k]}</small></div>`).join('')}
 
 function openFoodForm(f,opts){
-  f=f||{};ctx.form={opts:opts||{},id:f.id||'',src:f};
+  f=f||{};ctx.form={opts:opts||{},id:f.id||'',src:f,w:servW(f),base:Object.fromEntries(N.map(k=>[k,num(f[k])]))};
   const o=ctx.form.opts;
   openSheet(f.id?'Edit food':o.title||'New food',`${o.msg?`<div class="warn" style="margin-top:0">${esc(o.msg)}</div>`:''}
   <form id="ff"><div style="display:grid;gap:10px;margin-top:10px">
   <label class="f">Name<input name="name" required value="${esc(f.name)}" placeholder="Greek yogurt"></label>
   <div class="grid2"><label class="f">Brand<input name="brand" value="${esc(f.brand)}"></label><label class="f">Serving size<input name="serving" value="${esc(f.serving)}" placeholder="1 cup (227g)"></label></div>
+  <label class="f">Serving weight (g or ml) <span style="font-size:12px">· change it and every nutrient rescales</span><input name="servingG" inputmode="decimal" value="${servW(f)?esc(r1(servW(f))):''}" placeholder="e.g. 150"></label>
   <div class="grid2">${N.map(k=>`<label class="f">${LBL[k]} (${U[k]})<input name="${k}" inputmode="decimal" value="${f[k]!=null&&f[k]!==''?esc(r1(num(f[k]))):''}"></label>`).join('')}
-  <label class="f">Serving weight (g)<input name="servingG" inputmode="decimal" value="${f.servingG?esc(f.servingG):''}" placeholder="optional"></label>
-  <label class="f">Barcode<input name="barcode" inputmode="numeric" value="${esc(f.barcode)}"></label></div></div>
+<label class="f">Barcode<input name="barcode" inputmode="numeric" value="${esc(f.barcode)}"></label></div></div>
   ${f.id?'':`<label class="chk"><input type="checkbox" name="keep" ${o.keep===false?'':'checked'}> Save to my foods</label>`}
   <div class="btns">${o.log?`<button class="btn" name="go" value="log">Save and log</button>`:''}<button class="btn ${o.log?'alt':''}" name="go" value="save">${o.log?'Just save':'Save'}</button></div>
   ${f.id?`<div class="btns"><button type="button" class="btn danger" data-act="delFood">Delete food</button></div>`:''}</form>`);
@@ -559,9 +559,13 @@ document.addEventListener('click',e=>{
 });
 $('#scrim').addEventListener('click',closeSheet);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
-document.addEventListener('change',e=>{if(e.target.id==='unit'){const u=e.target.value,i=$('#qty'),w=servW(ctx.food)||num($('#sw')&&$('#sw').value);const q=curQty.prev??1;if(w){i.value=u==='serv'?r1(q):u==='oz'?r1(q*w/28.3495):u==='floz'?r1(q*w/29.5735):R(q*w)}updFacts()}});
+document.addEventListener('change',e=>{if(ctx.form&&e.target.name==='servingG'&&e.target.form&&e.target.form.id==='ff'&&!ctx.form.w){const w=num(e.target.value),fm=e.target.form;if(w>0){ctx.form.w=w;N.forEach(k=>ctx.form.base[k]=num(fm.elements[k]&&fm.elements[k].value))}}if(e.target.id==='unit'){const u=e.target.value,i=$('#qty'),w=servW(ctx.food)||num($('#sw')&&$('#sw').value);const q=curQty.prev??1;if(w){i.value=u==='serv'?r1(q):u==='oz'?r1(q*w/28.3495):u==='floz'?r1(q*w/29.5735):R(q*w)}updFacts()}});
 document.addEventListener('input',e=>{
   if(e.target.id==='qty')updFacts();
+  if(ctx.form&&e.target.form&&e.target.form.id==='ff'){const fm=e.target.form,nm=e.target.name,F=ctx.form;
+    if(nm==='servingG'){const w=num(e.target.value);if(w>0&&F.w>0){N.forEach(k=>{const el=fm.elements[k];if(el&&el.value!=='')el.value=r1(F.base[k]*w/F.w)});const s=fm.elements.serving;if(s)s.value=s.value.replace(/([\d.]+)(\s*)(g|ml|mL)\b/,(m0,n,sp,u)=>R(w)+sp+u)}}
+    else if(nm==='serving'){const m=e.target.value.match(/([\d.]+)\s*(g|ml|mL)\b/),w=m?parseFloat(m[1]):0,g=fm.elements.servingG;if(w>0&&F.w>0&&g&&num(g.value)!==w){g.value=w;N.forEach(k=>{const el=fm.elements[k];if(el&&el.value!=='')el.value=r1(F.base[k]*w/F.w)})}}
+    else if(N.includes(nm)){const cw=num(fm.elements.servingG&&fm.elements.servingG.value);F.base[nm]=F.w>0&&cw>0?num(e.target.value)*F.w/cw:num(e.target.value);if(!F.w&&cw>0)F.w=cw}}
   if(e.target.id==='sw'){const v=num(e.target.value),u=$('#unit');if(v&&u&&!u.querySelector('option[value=g]')){u.insertAdjacentHTML('beforeend','<option value="g">grams</option><option value="oz">ounces</option>')}updFacts()}
   if(e.target.id==='aq')fillAdd();
   if(e.target.id==='rq')fillChain();
