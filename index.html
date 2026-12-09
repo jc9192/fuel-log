@@ -202,7 +202,7 @@ function rToday(){
   <div class="minis">${mini('satfat')}${mini('fiber')}${mini('sugar')}${mini('sodium')}</div>`;
   MEALS.forEach(m=>{
     const es=entries(d).filter(e=>e.meal===m),k=es.reduce((a,e)=>a+num(e.cal),0);
-    h+=`<section class="meal"><div class="mh"><h3>${m}</h3><span class="k">${es.length?fmt(k)+' kcal':''}</span><button class="add" data-add="${m}" aria-label="Add to ${m}">+</button></div>
+    h+=`<section class="meal"><div class="mh"><h3>${m}</h3><span class="k">${es.length?fmt(k)+' kcal':''}</span>${es.length>1?`<button class="chip" data-mrec="${m}" style="flex:none">Save as recipe</button>`:''}<button class="add" data-add="${m}" aria-label="Add to ${m}">+</button></div>
     ${es.length?es.map(e=>`<button class="item" data-entry="${esc(e.id)}"><span class="t"><b>${esc(e.name)}</b><small>${esc(qtyText(e.qty,e.serving,e))} · P ${R(e.protein)} · C ${R(e.carbs)} · F ${R(e.fat)}</small></span><span class="kc">${fmt(e.cal)}</span></button>`).join(''):`<div class="empty">Nothing logged yet.</div>`}</section>`;
   });
   $('#main').innerHTML=h;
@@ -211,7 +211,7 @@ const qtyText=(q,s,e)=>e&&e.unit&&e.unit!=='serv'?`${r1(e.amt)} ${e.unit}`:`${r1
 const servW=f=>{if(num(f.servingG))return num(f.servingG);const m=String(f.serving||'').match(/([\d.]+)\s*(g|ml|mL)\b/);return m?parseFloat(m[1]):0};
 const servU=f=>/\bml\b/i.test(String(f.serving||''))&&!num(f.servingG)?'ml':'g';
 function rFoods(){
-  $('#top').innerHTML=`<h1>My foods</h1><button class="btn" id="newFood">New food</button>`;
+  $('#top').innerHTML=`<h1>My foods</h1><span style="display:flex;gap:8px"><button class="btn alt" id="newRecipe">New recipe</button><button class="btn" id="newFood">New food</button></span>`;
   $('#main').innerHTML=`<input id="fq" type="search" placeholder="Search your foods" aria-label="Search your foods" value="${esc(S.fq||'')}"><div class="card list" id="flist" style="padding:4px 12px"></div>`;
   fillFoods();
 }
@@ -220,7 +220,7 @@ function sortedFoods(qs){
   return S.foods.filter(f=>!qs||(f.name+' '+(f.brand||'')+' '+(f.barcode||'')).toLowerCase().includes(qs))
     .sort((a,b)=>(b.lastUsed||0)-(a.lastUsed||0)||(a.name||'').localeCompare(b.name||''));
 }
-const foodRow=(f,attr)=>`<button class="item" ${attr}="${esc(f.id)}"><span class="t"><b>${esc(f.name)}${f.brand?' · '+esc(f.brand):''}</b><small>${esc(f.serving||'1 serving')} · P ${R(num(f.protein))} · C ${R(num(f.carbs))} · F ${R(num(f.fat))}${f.barcode?' · barcode':''}</small></span><span class="kc">${fmt(num(f.cal))}</span></button>`;
+const foodRow=(f,attr)=>`<button class="item" ${attr}="${esc(f.id)}"><span class="t"><b>${esc(f.name)}${f.brand?' · '+esc(f.brand):''}</b><small>${esc(f.serving||'1 serving')} · P ${R(num(f.protein))} · C ${R(num(f.carbs))} · F ${R(num(f.fat))}${f.barcode?' · barcode':''}${f.isRecipe?` · recipe, ${(f.ingredients||[]).length} items`:''}</small></span><span class="kc">${fmt(num(f.cal))}</span></button>`;
 function fillFoods(){
   const fs=sortedFoods(S.fq);
   $('#flist').innerHTML=fs.length?fs.map(f=>foodRow(f,'data-food')).join(''):`<div class="empty" style="padding:14px 4px">${S.foods.length?'No foods match.':'Your foods database is empty. Scan a nutrition label or add a food, and it lands here for one-tap logging next time.'}</div>`;
@@ -302,21 +302,21 @@ function openAdd(meal){
 }
 function fillAdd(){const fs=sortedFoods($('#aq')&&$('#aq').value).slice(0,40);$('#alist').innerHTML=fs.length?fs.map(f=>foodRow(f,'data-pick')).join(''):`<div class="empty" style="padding:12px 4px">${S.foods.length?'No foods match.':'No saved foods yet. Scan, search, or enter one above.'}</div>`}
 
-function openLog(food,entry){
+function openLog(food,entry,ing){
   ctx.food=food;ctx.entry=entry||null;
   const meal=entry?entry.meal:ctx.meal||defMeal(),w=servW(food),wu=servU(food);
   const unit=entry&&entry.unit&&w?entry.unit:'serv',amt=entry?(entry.unit&&w?entry.amt:entry.qty):1;
   const units=[['serv','servings']].concat(w?[[wu,wu==='ml'?'ml':'grams'],...(wu==='g'?[['oz','ounces']]:[['floz','fl oz']])]:[]);
-  openSheet(entry?'Edit entry':'Log food',`<h3 style="font-size:18px">${esc(food.name)}</h3><p class="note">${esc(food.brand||'')}${food.brand?' · ':''}per ${esc(food.serving||'serving')}</p>
+  openSheet(ing?'Ingredient amount':entry?'Edit entry':'Log food',`<h3 style="font-size:18px">${esc(food.name)}</h3><p class="note">${esc(food.brand||'')}${food.brand?' · ':''}per ${esc(food.serving||'serving')}</p>
   <div class="card" style="margin-top:12px"><label class="f">How much did you have?</label><div class="step" style="margin-top:6px"><button class="add" data-q="-1" aria-label="Less">−</button><input id="qty" inputmode="decimal" value="${amt}" aria-label="Amount"><button class="add" data-q="1" aria-label="More">+</button><select id="unit" aria-label="Unit" style="width:auto;flex:none">${units.map(([v,l])=>`<option value="${v}" ${v===unit?'selected':''}>${l}</option>`).join('')}</select></div>
   <div class="minis" style="margin:10px 0 0">${[['½',.5],['1',1],['1½',1.5],['2',2],['3',3]].map(([l,v])=>`<button class="chip" type="button" data-serv="${v}">${l} serving${v>1?'s':''}</button>`).join('')}</div>
   ${w?`<p class="note" id="wnote">1 serving = ${esc(food.serving||'')}${num(food.servingG)?` (${num(food.servingG)} g)`:''}</p>`:`<label class="f" style="margin-top:12px">Know the weight? 1 serving = ? grams<input id="sw" inputmode="decimal" placeholder="optional, e.g. 150"></label>`}
-  <label class="f" style="margin-top:12px">Meal<select id="meal">${MEALS.map(m=>`<option ${m===meal?'selected':''}>${m}</option>`).join('')}</select></label>
-  ${entry?'':`<label class="f" style="margin-top:12px">Day<input type="date" id="ldate" value="${S.date}" max="${today()}" min="${MINDATE}"></label>`}
+  ${ing?'':`<label class="f" style="margin-top:12px">Meal<select id="meal">${MEALS.map(m=>`<option ${m===meal?'selected':''}>${m}</option>`).join('')}</select></label>`}
+  ${entry||ing?'':`<label class="f" style="margin-top:12px">Day<input type="date" id="ldate" value="${S.date}" max="${today()}" min="${MINDATE}"></label>`}
   <div class="facts" id="facts"></div></div>
-  <div class="btns"><button class="btn" data-act="${entry?'saveEntry':'doLog'}">${entry?'Save':'Log it'}</button></div>
+  <div class="btns"><button class="btn" data-act="${ing?'addIng':entry?'saveEntry':'doLog'}">${ing?'Add to recipe':entry?'Save':'Log it'}</button></div>${ing?`<div class="btns"><button class="btn alt" data-act="rback">Back to recipe</button></div>`:''}
   ${entry?`<div class="btns"><button class="btn danger" data-act="delEntry">Remove from log</button></div>`:''}
-  ${food.id&&S.foods.some(f=>f.id===food.id)?`<div class="btns"><button class="btn alt" data-act="editFood">Edit this food</button></div>`:(!entry&&!food.id?`<div class="btns"><button class="btn alt" data-act="keepFood">Save to my foods</button></div>`:'')}`);
+  ${ing?'':food.id&&S.foods.some(f=>f.id===food.id)?`<div class="btns"><button class="btn alt" data-act="editFood">Edit this food</button></div>`:(!entry&&!food.id?`<div class="btns"><button class="btn alt" data-act="keepFood">Save to my foods</button></div>`:'')}`);
   updFacts();
 }
 function curQty(){const a=num($('#qty').value),u=$('#unit').value,f=ctx.food,w=servW(f)||num($('#sw')&&$('#sw').value);if(u==='serv')return a;if(!w)return 0;return u==='oz'?a*28.3495/w:u==='floz'?a*29.5735/w:a/w}
@@ -455,6 +455,51 @@ async function runKorean(q){
   try{ctx.offRes=await koSearch(q,60);$('#koRes').innerHTML=ctx.offRes.length?ctx.offRes.map((f,i)=>`<button class="item" data-off="${i}"><span class="t"><b>${esc(f.name)}${f.brand?' · '+esc(f.brand):''}</b><small>${esc(f.serving)} · P ${R(f.protein)} · C ${R(f.carbs)} · F ${R(f.fat)}</small></span><span class="kc">${fmt(f.cal)}</span></button>`).join(''):'<div class="empty" style="padding:12px 4px">Nothing found. Try the Korean name, or fewer words.</div>'}
   catch(e){$('#koRes').innerHTML='<div class="warn">Could not load the Korean database. Check your connection.</div>'}
 }
+/* ---------- recipes ---------- */
+let RD=null; // recipe draft
+const ingNut=(i,k)=>num(i.base&&i.base[k])*num(i.qty);
+function recipeTotals(r){const t={};N.forEach(k=>t[k]=r.ings.reduce((s,i)=>s+ingNut(i,k),0));return t}
+function newRecipe(ings,name){RD={id:'',name:name||'',yields:1,ings:ings||[]};openRecipe()}
+function editRecipe(f){RD={id:f.id,name:f.name,yields:num(f.yields)||1,ings:(f.ingredients||[]).map(i=>({...i}))};openRecipe()}
+function openRecipe(){
+  const t=recipeTotals(RD),y=num(RD.yields)||1;
+  openSheet(RD.id?'Edit recipe':'New recipe',`<form id="rform"><label class="f">Recipe name<input id="rname" required value="${esc(RD.name)}" placeholder="e.g. Morning oats"></label>
+  <label class="f" style="margin-top:10px">Makes how many servings?<input id="ryield" inputmode="decimal" value="${esc(y)}"></label></form>
+  <h3 style="font-size:16px;margin:16px 0 4px">Ingredients</h3><div class="list">${RD.ings.length?RD.ings.map((i,n)=>`<div class="item" style="cursor:default"><span class="t"><b>${esc(i.name)}</b><small>${esc(qtyText(i.qty,i.serving,i))} · P ${R(ingNut(i,'protein'))} · C ${R(ingNut(i,'carbs'))} · F ${R(ingNut(i,'fat'))}</small></span><span class="kc">${fmt(ingNut(i,'cal'))}</span><button class="x" data-ring="${n}" aria-label="Remove ${esc(i.name)}" style="width:34px;height:34px;font-size:16px">×</button></div>`).join(''):'<div class="empty" style="padding:8px 4px">No ingredients yet.</div>'}</div>
+  <div class="btns"><button class="btn alt" data-act="ringAdd">+ Add ingredient</button></div>
+  ${RD.ings.length?`<div class="card"><b>Per serving</b> <span class="note">(whole recipe ÷ ${esc(y)})</span><div class="facts">${N.map(k=>`<div><b>${fmt(t[k]/y)}</b><small>${k==='cal'?'kcal':LBL[k]+' '+U[k]}</small></div>`).join('')}</div></div>`:''}
+  <div class="btns"><button class="btn" data-act="rsave">Save recipe</button>${RD.ings.length?`<button class="btn alt" data-act="rsavelog">Save and log</button>`:''}</div>
+  ${RD.id?`<div class="btns"><button class="btn danger" data-act="rdel">Delete recipe</button></div>`:''}<p class="note" id="rmsg"></p>`);
+}
+function syncRD(){const n=$('#rname'),y=$('#ryield');if(n)RD.name=n.value.trim();if(y)RD.yields=num(y.value)||1}
+function saveRecipe(){
+  syncRD();if(!RD.name){$('#rmsg').textContent='Give the recipe a name.';return null}
+  if(!RD.ings.length){$('#rmsg').textContent='Add at least one ingredient.';return null}
+  const t=recipeTotals(RD),y=num(RD.yields)||1,old=S.foods.find(f=>f.id===RD.id)||{};
+  const f={...old,id:RD.id||'',name:RD.name,brand:'',isRecipe:true,yields:y,serving:y===1?'whole recipe':`1 of ${y} servings`,ingredients:RD.ings,source:'Recipe'};
+  N.forEach(k=>f[k]=r1(t[k]/y));delete f.servingG;delete f.barcode;
+  return saveFood(f);
+}
+function openIngPicker(){
+  RD._pick=true;
+  openSheet('Add ingredient',`<input id="iq" type="search" placeholder="Search your foods" aria-label="Search your foods"><div class="list" id="ilist"></div>
+  <form id="iForm" class="step" style="margin-top:14px"><input id="iQ" type="search" placeholder="Or search all foods (USDA, Korean, packaged)" aria-label="Search all foods" style="font-size:16px;font-family:Inter"><button class="btn" style="flex:none">Search</button></form><div class="list" id="iRes"></div>
+  <div class="btns"><button class="btn alt" data-act="rback">Back to recipe</button></div>`);fillIng();
+}
+function fillIng(){const fs=sortedFoods($('#iq')&&$('#iq').value).filter(f=>!f.isRecipe).slice(0,30);$('#ilist').innerHTML=fs.length?fs.map(f=>foodRow(f,'data-ipick')).join(''):'<div class="empty" style="padding:8px 4px">No saved foods match.</div>'}
+async function runIngSearch(q){
+  $('#iRes').innerHTML='<div class="spin"></div>';
+  const kw=koWanted(q);const rs=await Promise.allSettled([kw?koSearch(q,10):Promise.resolve([]),usdaSearch(q),offSearch(q)]);
+  ctx.ingRes=rs.flatMap(r=>r.status==='fulfilled'?r.value.slice(0,12):[]);
+  $('#iRes').innerHTML=ctx.ingRes.length?ctx.ingRes.map((f,i)=>`<button class="item" data-ires="${i}"><span class="t"><b>${esc(f.name)}${f.brand?' · '+esc(f.brand):''}</b><small>${esc(f.serving)} · ${esc(f.source||'')}</small></span><span class="kc">${fmt(f.cal)}</span></button>`).join(''):'<div class="empty" style="padding:8px 4px">Nothing found.</div>';
+}
+function pickIng(food){ctx.ingFood=food;openLog(food,null,true)}
+function addIngFromLog(){
+  applySW();const q=r1x(curQty());if(!q)return;const f=ctx.food,u=$('#unit').value;
+  const i={name:f.name+(f.brand?' · '+f.brand:''),serving:f.serving||'',qty:q,foodId:f.id||'',base:{}};N.forEach(k=>i.base[k]=num(f[k]));if(u!=='serv'){i.amt=num($('#qty').value);i.unit=u}
+  RD.ings.push(i);openRecipe();
+}
+function mealToRecipe(m){const es=entries(S.date).filter(e=>e.meal===m);newRecipe(es.map(e=>({name:e.name,serving:e.serving,qty:e.qty,amt:e.amt,unit:e.unit,foodId:e.foodId,base:e.base||Object.fromEntries(N.map(k=>[k,num(e[k])/(num(e.qty)||1)]))})),'My usual '+m.toLowerCase())}
 async function onCode(code){
   code=normCode(code);if(!code)return;
   if(navigator.vibrate)try{navigator.vibrate(60)}catch(e){}
@@ -527,6 +572,11 @@ document.addEventListener('click',e=>{
   if(b.id==='prev'){S.date=addD(S.date,-1);return render()}
   if(b.id==='next'){S.date=addD(S.date,1);return render()}
   if(b.id==='newFood')return openFoodForm(null,{});
+  if(b.id==='newRecipe')return newRecipe();
+  if(b.dataset.mrec)return mealToRecipe(b.dataset.mrec);
+  if(b.dataset.ring){syncRD();RD.ings.splice(+b.dataset.ring,1);return openRecipe()}
+  if(b.dataset.ipick){const f=S.foods.find(x=>x.id===b.dataset.ipick);if(f)pickIng(f);return}
+  if(b.dataset.ires){const f=ctx.ingRes&&ctx.ingRes[+b.dataset.ires];if(f)pickIng(f);return}
   if(b.dataset.add)return openAdd(b.dataset.add);
   if(b.dataset.entry){const en=entries(S.date).find(x=>x.id===b.dataset.entry);if(en){ctx={meal:en.meal};const fd=S.foods.find(f=>f.id===en.foodId);openLog(fd||{...en.base,name:en.name,serving:en.serving,id:en.foodId},en)}return}
   if(b.dataset.food){const f=S.foods.find(x=>x.id===b.dataset.food);if(f){ctx={meal:defMeal()};openLog(f)}return}
@@ -554,7 +604,13 @@ document.addEventListener('click',e=>{
   if(a==='saveEntry'){applySW();const q=r1x(curQty());if(!q)return;const en=ctx.entry,f=ctx.food,un=$('#unit').value,am=num($('#qty').value);
     setDay(S.date,entries(S.date).map(x=>{if(x.id!==en.id)return x;const y={...x,qty:q,meal:$('#meal').value};delete y.amt;delete y.unit;if(un!=='serv'){y.amt=am;y.unit=un}N.forEach(k=>y[k]=r1(num((x.base||f)[k])*q));return y}));return closeSheet()}
   if(a==='delEntry'){if(b.dataset.sure){setDay(S.date,entries(S.date).filter(x=>x.id!==ctx.entry.id));return closeSheet()}b.dataset.sure=1;b.textContent='Tap again to remove';return}
-  if(a==='editFood')return openFoodForm(S.foods.find(f=>f.id===ctx.food.id),{});
+  if(a==='editFood'){const f=S.foods.find(f=>f.id===ctx.food.id);return f&&f.isRecipe?editRecipe(f):openFoodForm(f,{})}
+  if(a==='ringAdd'){syncRD();return openIngPicker()}
+  if(a==='rback')return openRecipe();
+  if(a==='addIng')return addIngFromLog();
+  if(a==='rsave'){if(saveRecipe()){closeSheet();S.tab='foods';render()}return}
+  if(a==='rsavelog'){const f=saveRecipe();if(f){ctx.meal=ctx.meal||defMeal();openLog(f)}return}
+  if(a==='rdel'){if(b.dataset.sure){delFood(RD.id);closeSheet();return render()}b.dataset.sure=1;b.textContent='Tap again to delete';return}
   if(a==='delFood'){if(b.dataset.sure){delFood(ctx.form.id);closeSheet();return render()}b.dataset.sure=1;b.textContent='Tap again to delete';return}
 });
 $('#scrim').addEventListener('click',closeSheet);
@@ -568,6 +624,7 @@ document.addEventListener('input',e=>{
     else if(N.includes(nm)){const cw=num(fm.elements.servingG&&fm.elements.servingG.value);F.base[nm]=F.w>0&&cw>0?num(e.target.value)*F.w/cw:num(e.target.value);if(!F.w&&cw>0)F.w=cw}}
   if(e.target.id==='sw'){const v=num(e.target.value),u=$('#unit');if(v&&u&&!u.querySelector('option[value=g]')){u.insertAdjacentHTML('beforeend','<option value="g">grams</option><option value="oz">ounces</option>')}updFacts()}
   if(e.target.id==='aq')fillAdd();
+  if(e.target.id==='iq')fillIng();
   if(e.target.id==='rq')fillChain();
   if(e.target.id==='fq'){S.fq=e.target.value;fillFoods()}
 });
@@ -576,6 +633,8 @@ document.addEventListener('submit',e=>{
   if(e.target.id==='codeForm'){e.preventDefault();const c=$('#codeIn').value;stopScan();return onCode(c)}
   if(e.target.id==='wform'){e.preventDefault();saveWeight($('#wIn').value);return}
   if(e.target.id==='wform2'){e.preventDefault();saveWeight($('#wIn2').value,S.date);closeSheet();return}
+  if(e.target.id==='iForm'){e.preventDefault();const q=$('#iQ').value.trim();if(q)runIngSearch(q);return}
+  if(e.target.id==='rform'){e.preventDefault();return}
   if(e.target.id==='koForm'){e.preventDefault();const q=$('#koQ').value.trim();if(q)runKorean(q);return}
   if(e.target.id==='offForm'){e.preventDefault();const q=$('#offQ').value.trim();if(q)runOffSearch(q);return}
   if(e.target.id!=='ff')return;e.preventDefault();
