@@ -213,6 +213,32 @@ const pLabel=p=>/\d\s*(g|ml)\b/i.test(p.l)?p.l:`${p.l} (${R(p.g)} g)`;
 const ports=f=>(Array.isArray(f.portions)?f.portions:[]).filter(p=>p&&p.l&&num(p.g)>0);
 function cleanPorts(list){const seen=new Set(),out=[];list.forEach(p=>{let l=String(p.l||'').replace(/\([^)]*\)/g,'').replace(/\s+/g,' ').replace(/^1\s+(?=\D)/,'').replace(/[\s,]+$/,'').trim();const g=Math.round(num(p.g)*10)/10;if(!l||!g||/quantity not specified|guideline|^nfs$/i.test(l))return;const k=l.toLowerCase();if(seen.has(k))return;seen.add(k);out.push({l,g})});
   out.sort((a,b)=>(/medium/i.test(b.l)?1:0)-(/medium/i.test(a.l)?1:0));return out.slice(0,8)}
+// Standard portion weights (USDA household measures) for common whole foods, used when a database gives none.
+const MEAT=[['3 oz',85],['4 oz',113],['6 oz',170]];
+const COMMON={banana:[['medium',118],['small',101],['large',136],['cup, sliced',150]],apple:[['medium',182],['small',149],['large',223],['cup, sliced',109]],
+ orange:[['medium',131],['large',184]],mandarin:[['medium',88]],clementine:[['fruit',74]],pear:[['medium',178]],peach:[['medium',150]],plum:[['fruit',66]],kiwi:[['fruit',69]],
+ mango:[['cup, sliced',165],['whole',336]],pineapple:[['cup, chunks',165]],watermelon:[['cup, diced',152],['wedge',286]],strawberry:[['cup, halves',152],['medium',12]],
+ blueberry:[['cup',148]],raspberry:[['cup',123]],grape:[['cup',151],['10 grapes',49]],avocado:[['half',68],['whole (Hass)',136],['cup, cubes',150]],
+ egg:[['large',50],['medium',44],['extra large',56]],'egg white':[['large',33]],
+ 'chicken breast':MEAT,'chicken thigh':MEAT,chicken:MEAT,beef:MEAT,steak:MEAT,'ground beef':MEAT,pork:MEAT,'pork belly':MEAT,turkey:MEAT,salmon:MEAT,tuna:MEAT,shrimp:MEAT,cod:MEAT,tilapia:MEAT,fish:MEAT,
+ tofu:[['3 oz',85],['½ block',198]],potato:[['medium',213],['small',170]],'sweet potato':[['medium',130],['cup, cubes',133]],broccoli:[['cup, chopped',91]],spinach:[['cup',30]],
+ carrot:[['medium',61],['cup, chopped',128]],tomato:[['medium',123],['cup, chopped',180]],cucumber:[['cup, sliced',104],['medium',301]],onion:[['medium',110],['cup, chopped',160]],
+ lettuce:[['cup, shredded',47]],cabbage:[['cup, shredded',70]],kimchi:[['cup',150],['side dish',40]],
+ milk:[['cup',244]],yogurt:[['cup',245],['container',170]],'greek yogurt':[['cup',245],['container',170]],cheese:[['slice',21],['oz',28]],'cottage cheese':[['cup',226],['½ cup',113]],
+ 'peanut butter':[['tbsp',16],['2 tbsp',32]],almond:[['oz (about 23)',28]],peanut:[['oz',28]],walnut:[['oz',28]],cashew:[['oz',28]],butter:[['tbsp',14]],'olive oil':[['tbsp',14]],oil:[['tbsp',14]],
+ honey:[['tbsp',21]],sugar:[['tsp',4],['tbsp',13]],bread:[['slice',30]],bagel:[['bagel',105]],tortilla:[['medium',45]],oat:[['½ cup dry',40]],oatmeal:[['cup, cooked',234]]};
+const COOKED={rice:[['Korean rice bowl',210],['cup',158],['½ cup',79]],pasta:[['cup',140]],spaghetti:[['cup',140]],noodle:[['cup',160]],quinoa:[['cup',185]]};
+const DRY={rice:[['¼ cup dry',46]],pasta:[['2 oz dry',56]],spaghetti:[['2 oz dry',56]],noodle:[['2 oz dry',56]],quinoa:[['¼ cup dry',43]]};
+const FILL=new Set(['raw','fresh','organic','whole','plain','fruit','large','medium','small','ripe','sliced','boneless','skinless','cooked','boiled','steamed','baked','grilled','roasted','and','or','meat','only','all','commercial','variety','varieties','broiler','broilers','fryer','fryers','white','brown','nonfat','lowfat','skim','2%','1%','unsweetened','sweetened','natural','creamy','chunky','extra','virgin','lean','dry','uncooked','enriched','long','grain','short','regular','with','salt','without','added','frozen','canned','drained','solids','ns','as','to','form']);
+function commonPorts(f){
+  const name=String(f.name||'').toLowerCase(),wd=t=>t.split(/[^a-z%0-9]+/).filter(Boolean).map(SING);
+  const all=new Set(wd(name)),head=wd(name.split(',')[0]).filter(w=>!FILL.has(w));
+  const tbl=/\b(raw|dry|uncooked)\b/.test(name)?DRY:COOKED;
+  const keys=[...Object.keys(COMMON),...Object.keys(tbl)].sort((a,b)=>b.split(' ').length-a.split(' ').length);
+  for(const k of keys){const kw=k.split(' ');if(!head.length||!kw.every(w=>all.has(w)))continue;if(!head.every(w=>kw.includes(w)))continue;
+    const ps=(tbl[k]||COMMON[k]);return ps.map(([l,g])=>({l,g}))}
+  return[];
+}
 const servU=f=>/\bml\b/i.test(String(f.serving||''))&&!num(f.servingG)?'ml':'g';
 function rFoods(){
   $('#top').innerHTML=`<h1>My foods</h1><span style="display:flex;gap:8px"><button class="btn alt" id="newRecipe">New recipe</button><button class="btn" id="newFood">New food</button></span>`;
@@ -309,12 +335,12 @@ function fillAdd(){const q=($('#aq')&&$('#aq').value||'').trim();$('#aall').inne
 function openLog(food,entry,ing){
   ctx.food=food;ctx.entry=entry||null;
   const meal=entry?entry.meal:ctx.meal||defMeal(),w=servW(food),wu=servU(food);
-  const P=ctx.ports=w?ports(food).slice():[];
+  const per100=/^100\s*(g|ml)$/i.test(String(food.serving||'').trim());
+  const P=ctx.ports=w?(ports(food).length?ports(food).slice():per100?commonPorts(food):[]):[];
   if(entry&&entry.pg&&w&&!P.some(p=>pLabel(p)===entry.unit))P.push({l:entry.unit,g:entry.pg});
   let unit='serv',amt=1;
   if(entry){const pi=entry.pg?P.findIndex(p=>pLabel(p)===entry.unit):-1;if(pi>=0){unit='p'+pi;amt=entry.amt}else if(entry.unit&&w&&!entry.pg){unit=entry.unit;amt=entry.amt}else amt=entry.qty}
   else if(P.length)unit='p0';
-  const per100=/^100\s*(g|ml)$/i.test(String(food.serving||'').trim());
   const units=P.map((p,i)=>['p'+i,pLabel(p)]).concat([['serv',per100?'× '+food.serving:'servings']]).concat(w?[[wu,wu==='ml'?'ml':'grams'],...(wu==='g'?[['oz','ounces']]:[['floz','fl oz']])]:[]);
   openSheet(ing?'Ingredient amount':entry?'Edit entry':'Log food',`<h3 style="font-size:18px">${esc(food.name)}</h3><p class="note">${esc(food.brand||'')}${food.brand?' · ':''}per ${esc(food.serving||'serving')}</p>
   <div class="card" style="margin-top:12px"><label class="f">How much did you have?</label><div class="step" style="margin-top:6px;flex-wrap:wrap"><button class="add" data-q="-1" aria-label="Less">−</button><input id="qty" inputmode="decimal" value="${amt}" aria-label="Amount" style="flex:1 1 0;min-width:0;width:auto"><button class="add" data-q="1" aria-label="More">+</button><select id="unit" aria-label="Unit" style="${P.length?'flex:1 0 100%;width:100%':'width:auto;flex:none'}">${units.map(([v,l])=>`<option value="${v}" ${v===unit?'selected':''}>${l}</option>`).join('')}</select></div>
