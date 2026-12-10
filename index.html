@@ -209,7 +209,7 @@ function rToday(){
 }
 const qtyText=(q,s,e)=>e&&e.unit&&e.unit!=='serv'?`${r1(e.amt)} ${e.unit}`:`${r1(q)} × ${s||'serving'}`;
 const servW=f=>{if(num(f.servingG))return num(f.servingG);const m=String(f.serving||'').match(/([\d.]+)\s*(g|ml|mL)\b/);return m?parseFloat(m[1]):0};
-const pLabel=p=>/\d\s*(g|ml)\b/i.test(p.l)?p.l:`${p.l} (${R(p.g)} g)`;
+const pLabel=p=>/^[\d.]+\s*(g|grams?|ml)$/i.test(String(p.l).trim())?`serving (${R(p.g)} g)`:/\d\s*(g|ml)\b/i.test(p.l)?p.l:`${p.l} (${R(p.g)} g)`;
 const ports=f=>(Array.isArray(f.portions)?f.portions:[]).filter(p=>p&&p.l&&num(p.g)>0).map(p=>{const m=String(p.l).match(/([\d.]+)\s*g\b/i);return m&&parseFloat(m[1])>0?{...p,g:parseFloat(m[1])}:p});
 function cleanPorts(list){const seen=new Set(),out=[];list.forEach(p=>{let l=String(p.l||'').replace(/\([^)]*\)/g,'').replace(/\s+/g,' ').replace(/^1\s+(?=\D)/,'').replace(/[\s,]+$/,'').trim();const lg=String(p.l||'').match(/([\d.]+)\s*g\b/i);const g=Math.round((lg?parseFloat(lg[1]):num(p.g))*10)/10;if(!l||!g||/quantity not specified|guideline|^nfs$/i.test(l))return;const k=l.toLowerCase();if(seen.has(k))return;seen.add(k);out.push({l,g})});
   out.sort((a,b)=>(/medium/i.test(b.l)?1:0)-(/medium/i.test(a.l)?1:0));return out.slice(0,8)}
