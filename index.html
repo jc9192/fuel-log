@@ -233,7 +233,7 @@ function logFood(food,qty,meal,date,amt,unit,pg){
 /* ---------- render ---------- */
 function render(){
   document.querySelectorAll('.tab[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.tab));
-  $('#note').innerHTML=(S.note?`<div class="warn">${esc(S.note)}</div>`:'')+(S.local&&S.ready&&(S.foods.length||Object.keys(S.days).length)&&(()=>{let l='';try{l=localStorage.getItem('fuel-lastbackup')||''}catch(e){}return !l||l<addD(today(),-14)})()?`<div class="warn">Your log lives on this phone. <button class="linkb" data-act="backup">Save a backup</button> every couple of weeks.</div>`:'');
+  $('#note').innerHTML=(S.note?`<div class="warn">${esc(S.note)}</div>`:'')+(S.local&&S.ready&&!ls('fuel-ghtoken')&&(S.foods.length||Object.keys(S.days).length)&&(()=>{let l='';try{l=localStorage.getItem('fuel-lastbackup')||''}catch(e){}return !l||l<addD(today(),-14)})()?`<div class="warn">Your log lives on this device only. <button class="linkb" data-act="goSync">Turn on sync</button> or <button class="linkb" data-act="backup">save a backup</button>.</div>`:'');
   if(!S.ready){$('#top').innerHTML='<h1>Fuel Log</h1>';return}
   ({today:rToday,foods:rFoods,history:rHist,goals:rGoals})[S.tab]();
 }
@@ -735,6 +735,7 @@ document.addEventListener('click',e=>{
   if(a==='korean')return openKorean();
   if(a==='keepFood'){const f=saveFood(ctx.food);ctx.food=f;b.textContent='Saved to my foods';b.disabled=true;return}
   if(a==='backup')return exportData();
+  if(a==='goSync'){S.tab='goals';render();setTimeout(()=>{const f=$('#syncForm');f&&f.scrollIntoView({behavior:'smooth',block:'start'})},50);return}
   if(a==='syncOff'){ls('fuel-ghtoken','');ls('fuel-gistid','');ls('fuel-lastsync','');SY.msg='';return render()}
   if(a==='restore')return openSheet('Restore backup',`<p class="note">Pick a backup file, or paste the data you copied from the old claude.ai version.</p><div class="btns"><button class="btn" data-act="restoreFile">Choose backup file</button></div><label class="f" style="margin-top:14px">Or paste data<textarea id="pasteIn" rows="4"></textarea></label><div class="btns"><button class="btn alt" data-act="restorePaste">Import pasted data</button></div><p class="note" id="bmsg"></p>`);
   if(a==='restoreFile')return $('#restoreIn').click();
