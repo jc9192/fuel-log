@@ -41,6 +41,7 @@ h1{font-size:28px;line-height:1.1}h2{font-size:20px}
 .hero.nutr{overflow-y:auto;overscroll-behavior:contain}.slides::-webkit-scrollbar{display:none}
 .slides>.hero{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always}
 .dots{display:flex;justify-content:center;gap:6px;margin:8px 0 2px}.dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--field)}
+@media (hover:hover) and (pointer:fine){.slides{cursor:grab}.slides.grab{cursor:grabbing;scroll-snap-type:none;user-select:none}.dots i{cursor:pointer;width:9px;height:9px}}
 .hero.nutr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 18px;align-items:start;align-content:start;font-size:13px}
 .nutr h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;opacity:.7;margin:6px 0 4px}
 .nr{display:grid;grid-template-columns:1fr auto;align-items:baseline;padding:3px 0}.nr b{font-weight:600;white-space:nowrap}.nr small{opacity:.7;font-weight:400}
@@ -1051,11 +1052,19 @@ document.addEventListener('submit',e=>{
 $('#restoreIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const m=importData(await f.text());const el=$('#bmsg');if(el)el.textContent=m});
 ['#photo','#cam'].forEach(s=>$(s).addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f){if(!ctx.meal)ctx.meal=defMeal();handlePhoto(f)}}));
 
+/* ---------- mouse: drag the top slides like a swipe, or click the dots ---------- */
+{let M=null;const go=(sl,i)=>{i=Math.max(0,Math.min(sl.children.length-1,i));sl.scrollTo({left:i*sl.clientWidth,behavior:'smooth'})};
+document.addEventListener('mousedown',e=>{const sl=e.target.closest&&e.target.closest('#slides');if(!sl||e.button!==0||e.target.closest('input,select,textarea'))return;
+  M={sl,x:e.clientX,l:sl.scrollLeft,i:Math.round(sl.scrollLeft/sl.clientWidth),moved:false};e.preventDefault()});
+document.addEventListener('mousemove',e=>{if(!M)return;const dx=e.clientX-M.x;if(Math.abs(dx)>4&&!M.moved){M.moved=true;M.sl.classList.add('grab')}if(M.moved)M.sl.scrollLeft=M.l-dx});
+document.addEventListener('mouseup',e=>{if(!M)return;const m=M;M=null;if(!m.moved)return;const dx=e.clientX-m.x;m.sl.classList.remove('grab');
+  go(m.sl,Math.abs(dx)>40?m.i+(dx<0?1:-1):m.i);const stop=ev=>{ev.stopPropagation();ev.preventDefault()};document.addEventListener('click',stop,{capture:true,once:true});setTimeout(()=>document.removeEventListener('click',stop,{capture:true}),50)});
+document.addEventListener('click',e=>{const d=e.target.closest&&e.target.closest('.dots i');if(!d)return;const sl=$('#slides');if(sl)go(sl,[...d.parentNode.children].indexOf(d))});}
 /* ---------- start ---------- */
 S.local=true;S.ready=true;loadLocal();render();syncNow();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 // Updates: check for a new version whenever the app is opened or brought back, and reload once it's ready.
-const APPV='30';
+const APPV='31';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const had=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
