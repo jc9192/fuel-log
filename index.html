@@ -743,12 +743,13 @@ async function basicSearch(q,lim=40){
       portions:(ps||[]).map(([l,g])=>({l,g})),mi}}).sort((a,b)=>rankScore(b,q)-rankScore(a,q)).slice(0,lim);
 }
 /* ---------- Korean food database ---------- */
-const KO_ALIAS={perilla:'깻잎','perilla leaf':'깻잎','sesame leaf':'깻잎',minari:'미나리','lotus root':'연근',burdock:'우엉',fernbrake:'고사리',gosari:'고사리',doraji:'도라지','bellflower root':'도라지',kimchi:'김치',jjigae:'찌개',stew:'찌개',soup:'국',guk:'국',tang:'탕',bibimbap:'비빔밥',bulgogi:'불고기',galbi:'갈비',kalbi:'갈비',samgyeopsal:'삼겹살','pork belly':'삼겹살',tteokbokki:'떡볶이',topokki:'떡볶이',tteok:'떡',japchae:'잡채',kimbap:'김밥',gimbap:'김밥',ramyeon:'라면',ramen:'라면',naengmyeon:'냉면',doenjang:'된장',sundubu:'순두부',budae:'부대찌개',jjajangmyeon:'짜장면',jajangmyeon:'짜장면',jjamppong:'짬뽕',tangsuyuk:'탕수육',mandu:'만두',dumpling:'만두',kalguksu:'칼국수',samgyetang:'삼계탕',seolleongtang:'설렁탕',gamjatang:'감자탕',haejangguk:'해장국',bossam:'보쌈',jokbal:'족발',dakgalbi:'닭갈비',chicken:'치킨','fried chicken':'치킨',yangnyeom:'양념',dakgangjeong:'닭강정',pajeon:'파전',jeon:'전',hotteok:'호떡',bingsu:'빙수',soju:'소주',makgeolli:'막걸리',rice:'밥',bap:'밥',tofu:'두부',dubu:'두부',egg:'계란',gyeran:'계란',gochujang:'고추장',ssamjang:'쌈장',seaweed:'김',gim:'김',miyeok:'미역',miyeokguk:'미역국',kongnamul:'콩나물',spinach:'시금치',sigeumchi:'시금치',kkakdugi:'깍두기',radish:'무',banchan:'반찬',sundae:'순대',odeng:'어묵',eomuk:'어묵','fish cake':'어묵',hobak:'호박',jjim:'찜',galbijjim:'갈비찜',gukbap:'국밥',dosirak:'도시락',kimchijeon:'김치전',bokkeumbap:'볶음밥','fried rice':'볶음밥',juk:'죽',porridge:'죽',ttukbaegi:'뚝배기',beef:'소고기',pork:'돼지고기',spam:'스팸',mackerel:'고등어',godeungeo:'고등어',squid:'오징어',ojingeo:'오징어',anchovy:'멸치',myeolchi:'멸치','sweet potato':'고구마',goguma:'고구마',potato:'감자',gamja:'감자',noodles:'면',myeon:'면',udon:'우동',coffee:'커피',latte:'라떼',bread:'빵',cake:'케이크'};
+const KO_ALIAS={perilla:'깻잎','perilla leaf':'깻잎','sesame leaf':'깻잎',minari:'미나리','lotus root':'연근',burdock:'우엉',fernbrake:'고사리',gosari:'고사리',doraji:'도라지','bellflower root':'도라지',kimchi:'김치',jjigae:'찌개',stew:'찌개',soup:'국',guk:'국',tang:'탕',bibimbap:'비빔밥',bulgogi:'불고기',galbi:'갈비',kalbi:'갈비',samgyeopsal:'삼겹살','pork belly':'삼겹살',tteokbokki:'떡볶이',topokki:'떡볶이',tteok:'떡',japchae:'잡채',kimbap:'김밥',gimbap:'김밥',ramyeon:'라면',ramen:'라면',naengmyeon:'냉면',doenjang:'된장',sundubu:'순두부',budae:'부대찌개',jjajangmyeon:'짜장면',jajangmyeon:'짜장면',jjamppong:'짬뽕',tangsuyuk:'탕수육',mandu:'만두',dumpling:'만두',kalguksu:'칼국수',samgyetang:'삼계탕',seolleongtang:'설렁탕',gamjatang:'감자탕',haejangguk:'해장국',bossam:'보쌈',jokbal:'족발',dakgalbi:'닭갈비',chicken:'치킨','fried chicken':'치킨',yangnyeom:'양념',dakgangjeong:'닭강정',pajeon:'파전',jeon:'전',hotteok:'호떡',bingsu:'빙수',soju:'소주',makgeolli:'막걸리',rice:'밥',bap:'밥',tofu:'두부',dubu:'두부',egg:'계란',gyeran:'계란',gochujang:'고추장',chogochujang:'초고추장',ssamjang:'쌈장',chunjang:'춘장',cheonggukjang:'청국장','soy sauce':'간장','soup soy sauce':'국간장','sesame oil':'참기름','perilla oil':'들기름','fish sauce':'액젓','oyster sauce':'굴소스','rice syrup':'조청','corn syrup':'물엿',mulyeot:'물엿',jocheong:'조청',oligosaccharide:'올리고당',mirin:'맛술','cooking wine':'맛술',seaweed:'김',gim:'김',miyeok:'미역',miyeokguk:'미역국',kongnamul:'콩나물',spinach:'시금치',sigeumchi:'시금치',kkakdugi:'깍두기',radish:'무',banchan:'반찬',sundae:'순대',odeng:'어묵',eomuk:'어묵','fish cake':'어묵',hobak:'호박',jjim:'찜',galbijjim:'갈비찜',gukbap:'국밥',dosirak:'도시락',kimchijeon:'김치전',bokkeumbap:'볶음밥','fried rice':'볶음밥',juk:'죽',porridge:'죽',ttukbaegi:'뚝배기',beef:'소고기',pork:'돼지고기',spam:'스팸',mackerel:'고등어',godeungeo:'고등어',squid:'오징어',ojingeo:'오징어',anchovy:'멸치',myeolchi:'멸치','sweet potato':'고구마',goguma:'고구마',potato:'감자',gamja:'감자',noodles:'면',myeon:'면',udon:'우동',coffee:'커피',latte:'라떼',bread:'빵',cake:'케이크'};
 let KO=null;
 async function loadKorean(){
   if(KO)return KO;
   const[d,i]=await Promise.all(['dishes','ingredients'].map(n=>fetch('korean/'+n+'.json').then(r=>{if(!r.ok)throw new Error(n);return r.json()})));
-  KO=[...d.items.map(x=>({x,t:'dish'})),...i.items.map(x=>({x,t:'ing'}))];KO.forEach(o=>o.k=o.x[0].replace(/_/g,' ').toLowerCase()+' '+(o.x[2]||'').toLowerCase());return KO;
+  const sc=await fetch('korean/sauces.json').then(r=>r.ok?r.json():{items:[]}).catch(()=>({items:[]}));
+  KO=[...sc.items.map(x=>({x,t:'gen'})),...d.items.map(x=>({x,t:'dish'})),...i.items.map(x=>({x,t:'ing'}))];KO.forEach(o=>o.k=o.x[0].replace(/_/g,' ').toLowerCase()+' '+(o.x[2]||'').toLowerCase());return KO;
 }
 const koTerms=q=>{q=q.toLowerCase().trim();let s=' '+q+' ';Object.keys(KO_ALIAS).sort((a,b)=>b.length-a.length).forEach(k=>{s=s.replace(new RegExp('(^|\\s)'+k.replace(/ /g,'\\s')+'(?=\\s|$)','g'),' '+KO_ALIAS[k]+' ')});return s.split(/\s+/).filter(Boolean)};
 const koWanted=q=>/[ㄱ-힝]/.test(q)||koTerms(q).some(t=>/[ㄱ-힝]/.test(t));
@@ -756,8 +757,8 @@ async function koSearch(q,lim=40){
   const all=await loadKorean(),ts=koTerms(q);if(!ts.length)return[];
   const hits=all.filter(o=>ts.every(t=>o.k.includes(t)));
   const first=ts[0];
-  hits.sort((a,b)=>(a.x[2]?1:0)-(b.x[2]?1:0)||(a.k.startsWith(first)?0:1)-(b.k.startsWith(first)?0:1)||a.x[0].length-b.x[0].length);
-  return hits.slice(0,lim).map(({x})=>{const[n,c,br,s,cal,fat,sat,na,carb,fib,sug,pro]=x;return{name:n.replace(/_/g,' '),brand:br||'',serving:s,cal:num(cal),fat:num(fat),satfat:num(sat),sodium:num(na),carbs:num(carb),fiber:num(fib),sugar:num(sug),protein:num(pro),source:'Korean food database'}});
+  hits.sort((a,b)=>(b.t==='gen')-(a.t==='gen')||(a.x[2]?1:0)-(b.x[2]?1:0)||(a.k.startsWith(first)?0:1)-(b.k.startsWith(first)?0:1)||a.x[0].length-b.x[0].length);
+  return hits.slice(0,lim).map(({x,t})=>{const[n,c,br,s,cal,fat,sat,na,carb,fib,sug,pro,ps]=x;return{name:n.replace(/_/g,' '),brand:br||'',serving:s,gen:t==='gen'||undefined,portions:(ps||[]).map(([l,g])=>({l,g})),cal:num(cal),fat:num(fat),satfat:num(sat),sodium:num(na),carbs:num(carb),fiber:num(fib),sugar:num(sug),protein:num(pro),source:'Korean food database'}});
 }
 function openKorean(){
   openSheet('Korean foods',`<form id="koForm" class="step"><input id="koQ" type="search" placeholder="김치찌개, bulgogi, tteokbokki…" aria-label="Search Korean foods" style="font-size:16px;font-family:Inter"><button class="btn" style="flex:none">Search</button></form><p class="note">Over 20,000 dishes, franchise menus and ingredients from Korea's national food nutrition database. Type in Korean or English.</p><div class="list" id="koRes"></div>`);
@@ -881,6 +882,8 @@ function rankScore1(f,q){
   s-=Math.max(0,nw.length-qw.length)*2.5;
   if(/baby food|infant|formula/.test(name)&&!/baby|infant/.test(q.toLowerCase()))s-=30;
   if(!f.brand&&f.source!=='USDA')s-=4;
+  // typical Korean sauces: exact Korean or English name wins
+  if(f.gen){const qq=qw.join(' '),kh=name.split(' (')[0],en=((name.match(/\(([^)]*)\)/)||[])[1]||'').split(/,\s*/).map(e=>e.split(/\s+/).map(SING).join(' '));if(qq===kh||en.includes(qq))s+=40}
   return s;
 }
 const dedupe=a=>{const s=new Set();return a.filter(f=>{const k=(f.name+'|'+(f.brand||'')).toLowerCase();if(s.has(k))return false;s.add(k);return true})};
@@ -1052,7 +1055,7 @@ $('#restoreIn').addEventListener('change',async e=>{const f=e.target.files[0];e.
 S.local=true;S.ready=true;loadLocal();render();syncNow();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 // Updates: check for a new version whenever the app is opened or brought back, and reload once it's ready.
-const APPV='29';
+const APPV='30';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const had=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
