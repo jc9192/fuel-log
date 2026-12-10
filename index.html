@@ -54,6 +54,11 @@ h1{font-size:28px;line-height:1.1}h2{font-size:20px}
 .mh h3{font-size:17px}.mh .k{color:var(--mute);font-size:14px;margin-left:auto;white-space:nowrap}
 .add{border:0;background:var(--track);border-radius:12px;min-width:44px;height:44px;font-size:22px;cursor:pointer;color:var(--ink)}
 .item{display:flex;gap:10px;align-items:center;padding:10px 16px;border-top:1px solid var(--line);cursor:pointer;width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left}
+.sw{position:relative;overflow:hidden;border-top:1px solid var(--line)}.sw .item{border-top:0;background:var(--card);position:relative;z-index:1;touch-action:pan-y;transition:transform .2s}
+.sw .bg{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-weight:600;color:#fff;font-size:14px}
+.sw .bg.l{background:#c0392b;justify-content:flex-end}.sw .bg.r{background:#2f6f4e}.sw .bg:not(.l):not(.r){opacity:0}.sw .bg.l span:first-child,.sw .bg.r span:last-child{display:none}
+.toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#141815;color:#fff;border-radius:14px;padding:10px 14px;display:flex;gap:14px;align-items:center;z-index:20;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+.toast button{background:none;border:0;color:#c8f560;font-weight:700;font-size:14px;cursor:pointer}
 .item .t{flex:1}.item .t b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .item .t small{color:var(--mute);font-size:13px}
 .item .kc{font-family:Outfit,Inter,sans-serif;font-weight:600;white-space:nowrap}
@@ -255,7 +260,7 @@ function rToday(){
   MEALS.forEach(m=>{
     const es=entries(d).filter(e=>e.meal===m),k=es.reduce((a,e)=>a+num(e.cal),0);
     h+=`<section class="meal"><div class="mh"><h3>${m}</h3><span class="k">${es.length?fmt(k)+' kcal':''}</span>${es.length>1?`<button class="chip" data-mrec="${m}" style="flex:none">Save as recipe</button>`:''}<button class="add" data-add="${m}" aria-label="Add to ${m}">+</button></div>
-    ${es.length?es.map(e=>`<button class="item" data-entry="${esc(e.id)}"><span class="t"><b>${esc(e.name)}</b><small>${esc(qtyText(e.qty,e.serving,e))} · P ${R(e.protein)} · C ${R(e.carbs)} · F ${R(e.fat)}</small></span><span class="kc">${fmt(e.cal)}</span></button>`).join(''):`<div class="empty">Nothing logged yet.</div>`}</section>`;
+    ${es.length?es.map(e=>`<div class="sw"><div class="bg"><span>✎ Edit</span><span>Delete 🗑</span></div><button class="item" data-entry="${esc(e.id)}"><span class="t"><b>${esc(e.name)}</b><small>${esc(qtyText(e.qty,e.serving,e))} · P ${R(e.protein)} · C ${R(e.carbs)} · F ${R(e.fat)}</small></span><span class="kc">${fmt(e.cal)}</span></button></div>`).join(''):`<div class="empty">Nothing logged yet.</div>`}</section>`;
   });
   $('#main').innerHTML=h;
 }
@@ -700,6 +705,20 @@ function importData(text){
   saveLocal();render();return `Imported ${(o.foods||[]).length} foods and ${Object.keys(o.days||{}).length} days.`;
 }
 
+/* ---------- swipe entries: left = delete (with undo), right = edit ---------- */
+let SWP=null,swiped=0;
+function toast(msg,undo){document.querySelectorAll('.toast').forEach(t=>t.remove());const t=document.createElement('div');t.className='toast';t.innerHTML=`<span>${esc(msg)}</span>${undo?'<button type="button">Undo</button>':''}`;
+  if(undo)t.querySelector('button').onclick=()=>{undo();t.remove()};document.body.appendChild(t);setTimeout(()=>t.remove(),5000)}
+function delEntryNow(id){const d=S.date,es=entries(d),i=es.findIndex(x=>x.id===id);if(i<0)return;const en=es[i];
+  setDay(d,es.filter(x=>x.id!==id));toast(`Removed ${en.name}`,()=>{const cur=entries(d);cur.splice(Math.min(i,cur.length),0,en);setDay(d,[...cur])})}
+document.addEventListener('touchstart',e=>{const b=e.target.closest('.sw .item');if(!b||e.touches.length>1)return;SWP={b,x:e.touches[0].clientX,y:e.touches[0].clientY,dx:0,on:false}},{passive:true});
+document.addEventListener('touchmove',e=>{if(!SWP)return;const t=e.touches[0],dx=t.clientX-SWP.x,dy=t.clientY-SWP.y;
+  if(!SWP.on){if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){SWP=null;return}if(Math.abs(dx)>10)SWP.on=true;else return}
+  e.preventDefault();SWP.dx=dx;SWP.b.style.transition='none';SWP.b.style.transform=`translateX(${dx}px)`;const bg=SWP.b.previousElementSibling;bg.className='bg'+(dx<0?' l':' r')},{passive:false});
+document.addEventListener('touchend',()=>{if(!SWP)return;const{b,dx,on}=SWP;SWP=null;if(!on)return;swiped=Date.now();b.style.transition='';const w=b.offsetWidth,th=Math.min(110,w*.3);
+  if(dx<-th){b.style.transform=`translateX(${-w}px)`;setTimeout(()=>delEntryNow(b.dataset.entry),180)}
+  else{b.style.transform='';if(dx>th)setTimeout(()=>b.click(),150)}});
+document.addEventListener('touchcancel',()=>{if(SWP){SWP.b.style.transition='';SWP.b.style.transform='';SWP=null}});
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
   const b=e.target.closest('button,[data-close]');if(!b)return;
@@ -715,7 +734,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.ipick){const f=S.foods.find(x=>x.id===b.dataset.ipick);if(f)pickIng(f);return}
   if(b.dataset.ires){const f=ctx.ingRes&&ctx.ingRes[+b.dataset.ires];if(f){b.disabled=true;usdaPortions(f).then(pickIng)}return}
   if(b.dataset.add)return openAdd(b.dataset.add);
-  if(b.dataset.entry){const en=entries(S.date).find(x=>x.id===b.dataset.entry);if(en){ctx={meal:en.meal};const fd=S.foods.find(f=>f.id===en.foodId);openLog(fd||{...en.base,name:en.name,serving:en.serving,id:en.foodId},en)}return}
+  if(b.dataset.entry){if(e.isTrusted&&Date.now()-swiped<400)return;const en=entries(S.date).find(x=>x.id===b.dataset.entry);if(en){ctx={meal:en.meal};const fd=S.foods.find(f=>f.id===en.foodId);openLog(fd||{...en.base,name:en.name,serving:en.serving,id:en.foodId},en)}return}
   if(b.dataset.food){const f=S.foods.find(x=>x.id===b.dataset.food);if(f){ctx={meal:defMeal()};openLog(f)}return}
   if(b.dataset.mine){const f=S.foods.find(x=>x.id===b.dataset.mine);if(f)openLog(f);return}
   if(b.dataset.off){const f0=ctx.offRes&&ctx.offRes[+b.dataset.off];if(f0){b.disabled=true;usdaPortions(f0).then(f=>openFoodForm(f,{log:true,title:'Check and save',msg:`From ${f.source||'the database'}, per ${f.serving}. Check the numbers, then save.`}))}return}
@@ -744,7 +763,7 @@ document.addEventListener('click',e=>{
   if(a==='doLog'){applySW();const q=r1x(curQty());if(!q)return;const d=$('#ldate').value||S.date;const[uu,pg]=unitSave($('#unit').value);logFood(ctx.food,q,$('#meal').value,d,num($('#qty').value),uu,pg);S.date=d;S.tab='today';closeSheet();return render()}
   if(a==='saveEntry'){applySW();const q=r1x(curQty());if(!q)return;const en=ctx.entry,f=ctx.food,[un,pg]=unitSave($('#unit').value),am=num($('#qty').value);
     setDay(S.date,entries(S.date).map(x=>{if(x.id!==en.id)return x;const y={...x,qty:q,meal:$('#meal').value};delete y.amt;delete y.unit;delete y.pg;if(un!=='serv'){y.amt=am;y.unit=un;if(pg)y.pg=pg}N.forEach(k=>y[k]=r1(num((x.base||f)[k])*q));return y}));return closeSheet()}
-  if(a==='delEntry'){if(b.dataset.sure){setDay(S.date,entries(S.date).filter(x=>x.id!==ctx.entry.id));return closeSheet()}b.dataset.sure=1;b.textContent='Tap again to remove';return}
+  if(a==='delEntry'){closeSheet();return delEntryNow(ctx.entry.id)}
   if(a==='editFood'){const f=S.foods.find(f=>f.id===ctx.food.id);return f&&f.isRecipe?editRecipe(f):openFoodForm(f,{})}
   if(a==='ringAdd'){syncRD();return openIngPicker()}
   if(a==='rback')return openRecipe();
