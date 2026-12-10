@@ -92,6 +92,8 @@ input,select,textarea{font-size:16px;background:var(--bg);border:1px solid var(-
 .open .scrim{display:block}.open .sheet{transform:none;visibility:visible}
 .sh{display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:-8px;background:var(--card);padding:10px 0;z-index:1}
 .x{border:0;background:var(--track);border-radius:50%;width:40px;height:40px;font-size:20px;cursor:pointer;color:var(--ink);flex:none}
+#aForm,#offForm,#iForm,#koForm,#iq{position:sticky;top:52px;z-index:1;background:var(--card);padding:6px 0}
+.sheet.typing .opts{display:none}
 .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:6px 0 14px}
 .opt{border:1px solid var(--line);background:var(--bg);border-radius:16px;padding:14px 8px;cursor:pointer;display:grid;justify-items:center;gap:6px;font-size:14px;font-weight:500;text-align:center}
 .opt svg{width:26px;height:26px;color:var(--field)}
@@ -476,7 +478,12 @@ function rGoals(){
 }
 
 /* ---------- sheet ---------- */
-function openSheet(title,body){if(!/^Scan/.test(title))stopScan();$('#sheet').innerHTML=`<div class="sh"><h2>${esc(title)}</h2><button class="x" data-close aria-label="Close">×</button></div>${body}`;$('#shWrap').classList.add('open');document.body.style.overflow='hidden'}
+function openSheet(title,body){$('#sheet').classList.remove('typing');if(!/^Scan/.test(title))stopScan();$('#sheet').innerHTML=`<div class="sh"><h2>${esc(title)}</h2><button class="x" data-close aria-label="Close">×</button></div>${body}`;$('#shWrap').classList.add('open');document.body.style.overflow='hidden'}
+// Keep the sheet above the on-screen keyboard (iPhone shrinks the visual viewport, not the layout one).
+function fitSheet(){const vv=window.visualViewport,sh=$('#sheet');if(!vv||!sh)return;const kb=Math.max(0,innerHeight-vv.height-vv.offsetTop);
+  sh.style.bottom=kb+'px';sh.style.maxHeight=Math.round((kb?vv.height-8:innerHeight*.9))+'px';if(kb&&document.activeElement&&sh.contains(document.activeElement))window.scrollTo(0,0)}
+if(window.visualViewport){visualViewport.addEventListener('resize',fitSheet);visualViewport.addEventListener('scroll',fitSheet)}
+document.addEventListener('focusin',e=>{if(e.target.matches&&e.target.matches('.sheet input[type=search]')){setTimeout(()=>{fitSheet();e.target.scrollIntoView({block:'nearest'})},300)}});
 function closeSheet(){stopScan();$('#shWrap').classList.remove('open');document.body.style.overflow=''}
 let ctx={};
 function openAdd(meal){
@@ -490,7 +497,7 @@ function openAdd(meal){
   <form id="aForm"><input id="aq" type="search" enterkeyhint="search" placeholder="Search your foods or all databases" aria-label="Search foods"></form><div class="list" id="alist"></div><div class="list" id="offRes"></div>`);
   fillAdd();
 }
-function fillAdd(){const q=($('#aq')&&$('#aq').value||'').trim();const fs=sortedFoods(q).slice(0,q?5:40);
+function fillAdd(){const q=($('#aq')&&$('#aq').value||'').trim();$('#sheet').classList.toggle('typing',!!q);const fs=sortedFoods(q).slice(0,q?5:40);
   $('#alist').innerHTML=fs.length?(q?'<h3 style="font-size:15px;margin:16px 4px 4px;color:var(--mute)">My foods</h3>':'')+fs.map(f=>foodRow(f,'data-pick')).join(''):(q?'':`<div class="empty" style="padding:12px 4px">${S.foods.length?'No foods match.':'No saved foods yet. Scan, search, or enter one above.'}</div>`);
   if(q.length<2){LIVE.tok++;clearTimeout(LIVE.t);$('#offRes').innerHTML=''}else live(()=>runOffSearch(q))}
 
