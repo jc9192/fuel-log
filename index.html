@@ -552,7 +552,7 @@ function openLog(food,entry,ing){
   const meal=entry?entry.meal:ctx.meal||defMeal(),w=servW(food),wu=servU(food);
   const per100=/^100\s*(g|ml)$/i.test(String(food.serving||'').trim());
   const P=ctx.ports=w?(()=>{const a=ports(food).slice();if(per100){const have=new Set(a.map(p=>p.l.toLowerCase().replace(/^1\s+/,'')));commonPorts(food).forEach(p=>{if(!have.has(p.l.toLowerCase()))a.push(p)})}
-    a.sort((x,y)=>{const r=l=>/\bsmall\b/i.test(l)?0:/\bmedium\b/i.test(l)?1:/\blarge\b/i.test(l)?2:3;return r(x.l)-r(y.l)});const mi=a.findIndex(p=>/\bmedium\b/i.test(p.l));if(mi>0)a.unshift(a.splice(mi,1)[0]);return a.slice(0,10)})():[];
+    a.sort((x,y)=>{const r=l=>/^(1 )?small\b/i.test(l)?0:/^(1 )?medium\b/i.test(l)?1:/^(1 )?large\b/i.test(l)?2:3;return r(x.l)-r(y.l)});const mi=a.findIndex(p=>/^(1 )?medium\b/i.test(p.l));if(mi>0)a.unshift(a.splice(mi,1)[0]);return a.slice(0,12)})():[];
   if(entry&&entry.pg&&w&&!P.some(p=>pLabel(p)===entry.unit))P.push({l:entry.unit,g:entry.pg});
   let unit='serv',amt=1;
   if(entry){const pi=entry.pg?P.findIndex(p=>pLabel(p)===entry.unit):-1;if(pi>=0){unit='p'+pi;amt=entry.amt}else if(entry.unit&&w&&!entry.pg){unit=entry.unit;amt=entry.amt}else amt=entry.qty}
@@ -1017,7 +1017,7 @@ $('#restoreIn').addEventListener('change',async e=>{const f=e.target.files[0];e.
 S.local=true;S.ready=true;loadLocal();render();syncNow();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 // Updates: check for a new version whenever the app is opened or brought back, and reload once it's ready.
-const APPV='26';
+const APPV='27';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const had=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
