@@ -97,8 +97,26 @@ def main():
         json.dump({'items': items}, open(os.path.join(OUT, fname + '.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
         meta['files'][fname] = len(items)
         print(' ', fname, len(items), flush=True)
+    try:
+        probe_processed()
+    except Exception as e:
+        print('  probe failed', e)
     if meta['files']:
         json.dump(meta, open(os.path.join(OUT, 'index.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+
+
+SAUCES = ('고추장', '된장', '간장', '쌈장', '춘장', '청국장', '액젓', '물엿', '올리고당', '조청', '참기름', '들기름', '맛술', '미림', '식초', '다시다', '굴소스')
+
+
+def probe_processed():
+    """Look at the 가공식품 dataset (15100066) to find generic Korean sauces (장류). Writes korean/_probe.json."""
+    rows = fetch('15100066')
+    cols = sorted({k for r in rows[:50] for k in r})
+    hits = [r for r in rows if any(t in str(r.get('FOOD_NM') or '') for t in SAUCES)]
+    out = {'total': len(rows), 'cols': cols, 'sample': rows[:3], 'hits': len(hits),
+           'rows': [{k: v for k, v in r.items() if v not in (None, '', '-')} for r in hits[:400]]}
+    json.dump(out, open(os.path.join(OUT, '_probe.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
+    print('  probe', len(rows), 'rows,', len(hits), 'sauce hits', flush=True)
 
 
 if __name__ == '__main__':
