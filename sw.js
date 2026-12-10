@@ -1,4 +1,4 @@
-const C='fuel-v32';const FILES=['./','index.html','zxing.min.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
+const C='fuel-v33';const FILES=['./','index.html','zxing.min.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))));self.clients.claim()});
 // Network first, skipping the browser's HTTP cache so a new version shows up on the next open.

@@ -47,8 +47,10 @@ h1{font-size:28px;line-height:1.1}h2{font-size:20px}
 .nr{display:grid;grid-template-columns:1fr auto;align-items:baseline;padding:3px 0}.nr b{font-weight:600;white-space:nowrap}.nr small{opacity:.7;font-weight:400}
 .nt{grid-column:1/-1;height:4px;border-radius:2px;background:rgba(255,255,255,.16);margin-top:3px;overflow:hidden}.nt i{display:block;height:100%;border-radius:2px}
 .nnote{grid-column:1/-1;font-size:12px;opacity:.75;margin:8px 0 0}
-.netbox{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}.netbox div{background:rgba(255,255,255,.08);border-radius:10px;padding:6px 8px}
-.netbox small{display:block;font-size:11px;opacity:.75}.netbox b{font-family:Outfit,Inter,sans-serif;font-size:16px;font-weight:600}
+.eq{display:flex;align-items:flex-start;justify-content:space-between;gap:2px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.14)}
+.eq div{text-align:center;min-width:0}.eq b{display:block;font-family:Outfit,Inter,sans-serif;font-size:18px;font-weight:600;line-height:1.1}
+.eq small{display:block;font-size:11px;opacity:.7;margin-top:2px;line-height:1.2}.eq i{font-style:normal;opacity:.55;font-size:16px;line-height:20px}
+.eq .ex b{color:#8fd3ff}.eq .res b{color:#c6f06b}.eq .res.over b{color:#ff8a73}
 .exkey{font-size:12px;opacity:.85;margin-top:8px}.exkey i{display:inline-block;width:10px;height:10px;border-radius:3px;background:#8fd3ff;opacity:.8;margin-right:6px;vertical-align:-1px}
 .hero{background:var(--field);color:var(--fieldInk);border-radius:22px;padding:20px;display:grid;grid-template-columns:150px minmax(0,1fr);gap:20px;align-items:center}
 .ring{position:relative;width:150px;height:150px}.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
@@ -320,7 +322,7 @@ function rToday(){
   ${exk?`<circle cx="75" cy="75" r="64" fill="none" stroke="#8fd3ff" stroke-opacity=".55" stroke-width="14" stroke-dasharray="${exA} ${C}" stroke-dashoffset="${-C*base/g.cal}"/>`:''}
   <circle cx="75" cy="75" r="64" fill="none" stroke="${t.cal>g.cal?'#ff8a73':'#c6f06b'}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-pc)}" style="transition:stroke-dashoffset .5s"/></svg>
   <div class="in"><span class="big num">${fmt(Math.abs(base-t.cal))}</span><span class="lab">${base-t.cal<0?'kcal over':'kcal left'}</span><span class="lab">${fmt(t.cal)} of ${fmt(base)} eaten</span></div></div>
-  <div class="bars">${bar('protein','#ff7a62')}${bar('carbs','#f2bd55')}${bar('fat','#7fb2f5')}<div class="netbox"><div><small>Eaten</small><b>${fmt(t.cal)}</b></div><div><small>Exercise</small><b>${exk?'−'+fmt(exk):'0'}</b></div><div><small>Net</small><b>${fmt(t.cal-exk)}</b></div><div><small>Net left</small><b>${fmt(left)}</b></div></div>
+  <div class="bars">${bar('protein','#ff7a62')}${bar('carbs','#f2bd55')}${bar('fat','#7fb2f5')}<div class="eq" aria-label="Calorie budget"><div><b>${fmt(base)}</b><small>Goal</small></div><i>−</i><div><b>${fmt(t.cal)}</b><small>Food</small></div>${exk?`<i>+</i><div class="ex"><b>${fmt(exk)}</b><small>Exercise</small></div>`:''}<i>=</i><div class="res ${left<0?'over':''}"><b>${fmt(Math.abs(left))}</b><small>${left<0?'Over':exk?'Left with exercise':'Left'}</small></div></div>
   ${exk?`<div class="exkey"><i></i>Blue on the ring = ${fmt(exk)} kcal earned from exercise</div>`:''}</div></section>${nutrPanel(d,t)}</div>
   <div class="dots"><i class="on"></i><i></i></div>
   <div class="minis">${S.weights[d]?`<span class="chip">${esc(S.weights[d])} lb</span>`:`<button class="chip" data-act="wlog">Log weight</button>`}</div>
@@ -1065,7 +1067,7 @@ document.addEventListener('click',e=>{const d=e.target.closest&&e.target.closest
 S.local=true;S.ready=true;loadLocal();render();syncNow();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 // Updates: check for a new version whenever the app is opened or brought back, and reload once it's ready.
-const APPV='32';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
+const APPV='33';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const had=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
