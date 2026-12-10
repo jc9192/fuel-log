@@ -50,12 +50,14 @@ h1{font-size:28px;line-height:1.1}h2{font-size:20px}
 .eq{display:flex;align-items:flex-start;justify-content:space-between;gap:2px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.14)}
 .bars{container-type:inline-size}.eq div{text-align:center;min-width:0;flex:1 1 auto}.eq b{display:block;font-family:Outfit,Inter,sans-serif;font-size:min(18px,6.2cqw);font-weight:600;line-height:1.1;white-space:nowrap}
 .eq small{display:block;font-size:11px;opacity:.7;margin-top:2px;line-height:1.2}.eq i{font-style:normal;opacity:.55;font-size:min(16px,5cqw);line-height:20px;flex:none}
-.eq .ex b{color:#8fd3ff}.eq .res b{color:#c6f06b}.eq .res.over b{color:#ff8a73}
+.eq .ex b{color:#8fd3ff}.eq .res b{color:#c6f06b}.eq .res.over b{color:#ff8a73}.eq .res.sky b{color:#8fd3ff}
 .exkey{font-size:12px;opacity:.85;margin-top:8px}.exkey i{display:inline-block;width:10px;height:10px;border-radius:3px;background:#8fd3ff;opacity:.8;margin-right:6px;vertical-align:-1px}
-.hero{background:var(--field);color:var(--fieldInk);border-radius:22px;padding:20px;display:grid;grid-template-columns:150px minmax(0,1fr);gap:20px;align-items:center}
-.ring{position:relative;width:150px;height:150px}.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.hero{background:var(--field);color:var(--fieldInk);border-radius:22px;padding:20px;display:grid;grid-template-columns:190px minmax(0,1fr);gap:20px;align-items:center}
+.ring{position:relative;width:190px;height:190px}.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
 .ring .in{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
-.ring .big{font-size:36px;font-weight:700;line-height:1}.ring .lab{font-size:13px;opacity:.8}
+.ring .big{font-size:38px;font-weight:700;line-height:1}.ring .lab{font-size:12px;opacity:.85;line-height:1.25}
+.ring .two{font-size:32px}.ring .mid{font-size:26px;font-weight:700;line-height:1;margin-top:8px;padding-top:7px;border-top:1px solid rgba(255,255,255,.18)}
+.ring .lime{color:#c6f06b}.ring .sky{color:#8fd3ff}.ring .coral{color:#ff8a73}
 .bars{display:grid;gap:12px}
 .bar .row{display:flex;justify-content:space-between;font-size:14px;gap:8px}.bar .row b{font-weight:600}
 .bar .row span{white-space:nowrap;opacity:.85}
@@ -319,11 +321,11 @@ function rToday(){
   const mini=k=>{const over=k!=='fiber'&&t[k]>g[k];return `<span class="chip ${over?'over':''}">${LBL[k]} ${fmt(t[k])}${U[k]} / ${fmt(g[k])}</span>`};
   const exk=exTotal(d),base=g.cal-exk,exA=g.cal?C*exk/g.cal:0;
   let h=`<div class="slides" id="slides"><section class="hero"><div class="ring"><svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="64" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="14"/>
-  ${exk?`<circle cx="75" cy="75" r="64" fill="none" stroke="#8fd3ff" stroke-opacity=".55" stroke-width="14" stroke-dasharray="${exA} ${C}" stroke-dashoffset="${-C*base/g.cal}"/>`:''}
+  ${exk?`<circle cx="75" cy="75" r="64" fill="none" stroke="#8fd3ff" stroke-opacity=".9" stroke-width="14" stroke-dasharray="${exA} ${C}" stroke-dashoffset="${-C*base/g.cal}"/>`:''}
   <circle cx="75" cy="75" r="64" fill="none" stroke="${t.cal>g.cal?'#ff8a73':'#c6f06b'}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-pc)}" style="transition:stroke-dashoffset .5s"/></svg>
-  <div class="in"><span class="big num">${fmt(Math.abs(base-t.cal))}</span><span class="lab">${base-t.cal<0?'kcal over':'kcal left'}</span><span class="lab">${fmt(t.cal)} of ${fmt(base)} eaten</span></div></div>
-  <div class="bars">${bar('protein','#ff7a62')}${bar('carbs','#f2bd55')}${bar('fat','#7fb2f5')}<div class="eq" aria-label="Calorie budget"><div><b>${fmt(base)}</b><small>Goal</small></div><i>−</i><div><b>${fmt(t.cal)}</b><small>Food</small></div>${exk?`<i>+</i><div class="ex"><b>${fmt(exk)}</b><small>Exercise</small></div>`:''}<i>=</i><div class="res ${left<0?'over':''}"><b>${fmt(Math.abs(left))}</b><small>${left<0?'Over':exk?'Left with exercise':'Left'}</small></div></div>
-  ${exk?`<div class="exkey"><i></i>Blue on the ring = ${fmt(exk)} kcal earned from exercise</div>`:''}</div></section>${nutrPanel(d,t)}</div>
+  <div class="in">${exk?`<span class="big two num ${base-t.cal<0?'coral':'lime'}">${fmt(Math.abs(base-t.cal))}</span><span class="lab">${base-t.cal<0?'over':'left'} before exercise</span><span class="mid num ${left<0?'coral':'sky'}">${fmt(Math.abs(left))}</span><span class="lab">${left<0?'over':'left'} with exercise</span>`:`<span class="big num ${left<0?'coral':''}">${fmt(Math.abs(left))}</span><span class="lab">${left<0?'kcal over':'kcal left'}</span><span class="lab">${fmt(t.cal)} of ${fmt(g.cal)} eaten</span>`}</div></div>
+  <div class="bars">${bar('protein','#ff7a62')}${bar('carbs','#f2bd55')}${bar('fat','#7fb2f5')}<div class="eq" aria-label="Calorie budget"><div><b>${fmt(base)}</b><small>Goal</small></div><i>−</i><div><b>${fmt(t.cal)}</b><small>Food</small></div>${exk?`<i>+</i><div class="ex"><b>${fmt(exk)}</b><small>Exercise</small></div>`:''}<i>=</i><div class="res ${left<0?'over':exk?'sky':''}"><b>${fmt(Math.abs(left))}</b><small>${left<0?'Over':exk?'Left with exercise':'Left'}</small></div></div>
+</div></section>${nutrPanel(d,t)}</div>
   <div class="dots"><i class="on"></i><i></i></div>
   <div class="minis">${S.weights[d]?`<span class="chip">${esc(S.weights[d])} lb</span>`:`<button class="chip" data-act="wlog">Log weight</button>`}</div>
   <div class="minis">${mini('satfat')}${mini('fiber')}${mini('sugar')}${mini('sodium')}</div>`;
@@ -1067,7 +1069,7 @@ document.addEventListener('click',e=>{const d=e.target.closest&&e.target.closest
 S.local=true;S.ready=true;loadLocal();render();syncNow();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 // Updates: check for a new version whenever the app is opened or brought back, and reload once it's ready.
-const APPV='34';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
+const APPV='35';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const had=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
