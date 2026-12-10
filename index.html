@@ -86,6 +86,7 @@ h1{font-size:28px;line-height:1.1}h2{font-size:20px}
 .item .kc{font-family:Outfit,Inter,sans-serif;font-weight:600;white-space:nowrap}
 .empty{padding:4px 16px 14px;color:var(--mute);font-size:14px}
 .tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:5}
+.tabs .ver{position:absolute;right:10px;top:-17px;font-size:10px;line-height:14px;color:var(--mute);opacity:.8;pointer-events:none;font-variant-numeric:tabular-nums}
 .tabs .in{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));max-width:640px;width:100%;align-items:end}
 .tab{border:0;background:none;padding:6px 0;font-size:12px;color:var(--mute);cursor:pointer;display:grid;justify-items:center;gap:2px;min-height:50px}
 .tab svg{width:24px;height:24px}.tab.on{color:var(--ink);font-weight:600}
@@ -145,7 +146,7 @@ td:first-child,th:first-child{text-align:left}th{font-weight:500;color:var(--mut
   <div id="note"></div>
   <main id="main"><div class="spin" aria-label="Loading"></div></main>
 </div>
-<nav class="tabs"><div class="in">
+<nav class="tabs"><span class="ver" id="ver"></span><div class="in">
   <button class="tab" data-tab="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Today</button>
   <button class="tab" data-tab="foods"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>My foods</button>
   <button class="tab" id="scanTab" aria-label="Scan or snap a photo"><span class="scanb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg></span></button>
@@ -1064,7 +1065,7 @@ document.addEventListener('click',e=>{const d=e.target.closest&&e.target.closest
 S.local=true;S.ready=true;loadLocal();render();syncNow();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 // Updates: check for a new version whenever the app is opened or brought back, and reload once it's ready.
-const APPV='31';
+const APPV='32';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const had=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
