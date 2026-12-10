@@ -35,6 +35,9 @@ def load(kind):
     return next(v for v in data.values() if isinstance(v, list))
 
 
+# micronutrients, in this order (app key MK): mono, poly, trans fat (g), cholesterol (mg), added sugar (g), potassium, calcium,
+# iron, magnesium, zinc (mg), vitamin A RAE (ug), C (mg), D (ug), E (mg), K (ug), B12 (ug), folate DFE (ug), B6 (mg)
+MICRO = ['645', '646', '605', '601', '539', '306', '301', '303', '304', '309', '320', '401', '328', '323', '430', '418', '435', '415']
 NUM = {'208': 2, '203': 3, '205': 4, '204': 5, '606': 6, '291': 7, '269': 8, '307': 9}
 SKIP = re.compile(r'^(Babyfood|Infant formula|Baby food)|, NFS$|Formulated bar, |, industrial|, commercial cake mix|USDA Commodity', re.I)
 
@@ -48,9 +51,12 @@ def row(f, src):
     if not name or SKIP.search(name):
         return None
     v = [0.0] * 10
+    mic = {}
     have = False
     for n in f.get('foodNutrients', []):
         num = str((n.get('nutrient') or {}).get('number', ''))
+        if num in MICRO and n.get('amount') is not None:
+            mic[num] = n['amount']
         if num == '957' or num == '958':
             num = '208' if v[2] == 0 else 'x'
         if num == '268' and v[2] == 0:
@@ -79,7 +85,8 @@ def row(f, src):
             continue
         seen.add(desc.lower()); ports.append([desc[:40], r1(g)])
     ports.sort(key=lambda p: (0 if 'medium' in p[0].lower() else 1, p[1]))
-    return [name, src, round(v[2])] + [r1(x) for x in v[3:9]] + [round(v[9])] + [ports[:8]]
+    mi = [(r1(mic[k]) if k in mic else None) for k in MICRO]
+    return [name, src, round(v[2])] + [r1(x) for x in v[3:9]] + [round(v[9])] + [ports[:8], mi]
 
 
 def main():
