@@ -151,8 +151,60 @@ const db=null,prof=null;let pendingCode='';
 const q={};const serial=(k,fn)=>(q[k]=(q[k]||Promise.resolve()).catch(()=>{}).then(fn));
 
 /* ---------- storage ---------- */
-function saveLocal(){if(!S.local)return;try{localStorage.setItem('fuel-v1',JSON.stringify({goals:S.goals,foods:S.foods,days:S.days,weights:S.weights}))}catch(e){}}
-function loadLocal(){try{const o=JSON.parse(localStorage.getItem('fuel-v1')||'null');if(o){S.goals={...DEF,...o.goals};S.foods=o.foods||[];S.days=o.days||{};S.weights=o.weights||{}}}catch(e){}}
+S.mt={};
+// Each record (goals, a food, a day, a weigh-in) gets a "last changed" time so two devices can merge.
+const kv=o=>{const m={g:o.goals||{}};(o.foods||[]).forEach(f=>{if(f&&f.id)m['f:'+f.id]=f});Object.entries(o.days||{}).forEach(([d,v])=>m['d:'+d]=v);Object.entries(o.weights||{}).forEach(([d,v])=>m['w:'+d]=v);return m};
+let SNAP=null;
+function stamp(){const m=kv(S),now=Date.now(),cur={};let ch=false;for(const k in m){const j=JSON.stringify(m[k]);cur[k]=j;if(SNAP&&SNAP[k]!==j){S.mt[k]=now;ch=true}}if(SNAP)for(const k in SNAP)if(!(k in cur)){S.mt[k]=now;ch=true}SNAP=cur;return ch}
+const snapNow=()=>{SNAP=null;stamp()};
+function writeLocal(){try{localStorage.setItem('fuel-v1',JSON.stringify({goals:S.goals,foods:S.foods,days:S.days,weights:S.weights,mt:S.mt}))}catch(e){}}
+function saveLocal(){if(!S.local)return;const ch=stamp();writeLocal();if(ch)syncSoon()}
+function loadLocal(){try{const o=JSON.parse(localStorage.getItem('fuel-v1')||'null');if(o){S.goals={...DEF,...o.goals};S.foods=o.foods||[];S.days=o.days||{};S.weights=o.weights||{};S.mt=o.mt||{}}}catch(e){}snapNow()}
+/* ---------- sync (private GitHub gist) ---------- */
+const GH='https://api.github.com',GFILE='fuel-log.json',GDESC='Fuel Log sync (private data, do not share)';
+const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k)||'';v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){return''}};
+const SY={busy:false,again:false,t:0,msg:''};
+const ghFetch=(path,opt={})=>fetch(GH+path,{...opt,headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+ls('fuel-ghtoken'),...(opt.body?{'Content-Type':'application/json'}:{})},cache:'no-store'});
+function syncSoon(){if(!ls('fuel-ghtoken'))return;clearTimeout(SY.t);SY.t=setTimeout(syncNow,2500)}
+function mergeRemote(R){
+  const L=kv(S),Rm=kv(R),rmt=R.mt||{},out={},mt={...S.mt};let localNewer=false,changed=false;
+  const keys=new Set([...Object.keys(L),...Object.keys(Rm),...Object.keys(S.mt),...Object.keys(rmt)]);
+  keys.forEach(k=>{const lt=S.mt[k]||0,rt=rmt[k]||0,lh=k in L,rh=k in Rm;let take;
+    if(rt>lt){take=rh?Rm[k]:undefined;mt[k]=rt}else if(lt>rt){take=lh?L[k]:undefined;if(lh!==rh||JSON.stringify(L[k])!==JSON.stringify(Rm[k]))localNewer=true}
+    else if(lh&&rh&&JSON.stringify(L[k])!==JSON.stringify(Rm[k])){localNewer=true;
+      if(k==='g'){const isDef=o=>N.every(n=>num(o[n])===DEF[n]);take=isDef(L[k])&&!isDef(Rm[k])?Rm[k]:L[k]}
+      else if(k.startsWith('d:')){const ids=new Set((L[k].entries||[]).map(e=>e.id));take={...Rm[k],...L[k],entries:[...(L[k].entries||[]),...(Rm[k].entries||[]).filter(e=>!ids.has(e.id))]}}
+      else take=L[k]}
+    else{take=lh?L[k]:Rm[k];if(lh!==rh)localNewer=true}
+    if(take!==undefined)out[k]=take;
+    if(JSON.stringify(take)!==JSON.stringify(L[k]))changed=true});
+  if(changed){S.goals={...DEF,...(out.g||{})};S.foods=[];S.days={};S.weights={};
+    Object.entries(out).forEach(([k,v])=>{const t=k.slice(0,2),id=k.slice(2);if(t==='f:')S.foods.push(v);else if(t==='d:')S.days[id]=v;else if(t==='w:')S.weights[id]=v})}
+  S.mt=mt;snapNow();writeLocal();return{changed,localNewer};
+}
+async function findGist(){
+  let id=ls('fuel-gistid');if(id)return id;
+  for(let pg=1;pg<=5;pg++){const r=await ghFetch(`/gists?per_page=100&page=${pg}`);if(!r.ok)throw r;const a=await r.json();
+    const g=a.find(x=>x.files&&x.files[GFILE]&&x.description===GDESC);if(g){ls('fuel-gistid',g.id);return g.id}if(a.length<100)break}
+  return '';
+}
+async function syncNow(){
+  if(!ls('fuel-ghtoken'))return;if(SY.busy){SY.again=true;return}SY.busy=true;SY.msg='Syncing…';updSync();
+  try{
+    let id=await findGist(),res={changed:false,localNewer:true};
+    if(id){const r=await ghFetch('/gists/'+id);
+      if(r.status===404){ls('fuel-gistid','');id=''}else{if(!r.ok)throw r;const g=await r.json(),f=g.files&&g.files[GFILE];
+        if(f){const txt=f.truncated?await fetch(f.raw_url,{cache:'no-store'}).then(x=>x.text()):f.content;let R=null;try{R=JSON.parse(txt)}catch(e){}if(R)res=mergeRemote(R)}}}
+    const body=JSON.stringify({app:'fuel-log',v:2,saved:new Date().toISOString(),goals:S.goals,foods:S.foods,days:S.days,weights:S.weights,mt:S.mt});
+    if(!id){const r=await ghFetch('/gists',{method:'POST',body:JSON.stringify({description:GDESC,public:false,files:{[GFILE]:{content:body}}})});if(!r.ok)throw r;ls('fuel-gistid',(await r.json()).id)}
+    else if(res.localNewer){const r=await ghFetch('/gists/'+id,{method:'PATCH',body:JSON.stringify({files:{[GFILE]:{content:body}}})});if(!r.ok)throw r}
+    ls('fuel-lastsync',String(Date.now()));SY.msg='';if(res.changed)render();
+  }catch(e){SY.msg=e&&e.status===401?'GitHub rejected the token. Paste a new one below.':e&&e.status===403||e&&e.status===404?'The token needs the "gist" permission.':'Could not reach GitHub. It will try again later.'}
+  SY.busy=false;updSync();if(SY.again){SY.again=false;syncSoon()}
+}
+function syncText(){const t=+ls('fuel-lastsync');if(!ls('fuel-ghtoken'))return'Off. This device keeps its own data.';if(SY.msg)return SY.msg;return t?'On. Last synced '+new Date(t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'.':'On.'}
+function updSync(){const e=$('#symsg');if(e)e.textContent=syncText()}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncSoon()});
 function fail(e){S.note=e&&e.code==='quota_exceeded'?'Storage is full. Delete some old foods to keep saving.':'Could not save that change. Check your connection and try again.';render()}
 function saveFood(f){
   f={...f};if(!f.id)f.id=nid('f');f.updated=Date.now();
@@ -307,7 +359,11 @@ function rGoals(){
   <h2 style="margin-top:18px">Weight</h2><div class="grid2" style="margin-top:8px"><label class="f">Starting weight (lb)<input inputmode="decimal" name="startW" value="${esc(g.startW||'')}"></label><label class="f">Goal weight (lb)<input inputmode="decimal" name="goalW" value="${esc(g.goalW||'')}"></label></div>
   <p class="note" id="split"></p><div class="btns"><button class="btn">Save goals</button></div><p class="note" id="gsaved"></p></form>
   <form class="card" id="keyForm"><h2>Food databases</h2><p class="note">Scans and searches check your own foods first, then Open Food Facts and the USDA database. USDA works with a shared key that runs out quickly. A free personal key from <a href="https://fdc.nal.usda.gov/api-key-signup" target="_blank" rel="noopener">fdc.nal.usda.gov</a> removes the limit.</p><label class="f" style="margin-top:10px">USDA API key<input id="usdaKey" autocomplete="off" value="${esc(usdaKey()==='DEMO_KEY'?'':usdaKey())}" placeholder="Using the shared key"></label><div class="btns"><button class="btn alt">Save key</button></div><p class="note" id="kmsg"></p></form>
-  <div class="card"><h2>Backup</h2><p class="note">Your log is stored on this phone only. Save a backup file to iCloud Drive now and then, and restore it on a new phone. Restoring merges with what's here.</p><div class="btns"><button class="btn" type="button" data-act="backup">Save backup</button><button class="btn alt" type="button" data-act="restore">Restore</button></div><p class="note" id="bmsg"></p></div>
+  <form class="card" id="syncForm"><h2>Sync phone and laptop</h2><p class="note">Keeps every device you use in step through a secret gist (a hidden file) on your GitHub account. Use the same token on each device.</p>
+  <p class="note"><a href="https://github.com/settings/tokens/new?scopes=gist&description=Fuel%20Log%20sync" target="_blank" rel="noopener">Make a token on GitHub</a>, with only the "gist" box ticked, then paste it here.</p>
+  <label class="f" style="margin-top:10px">GitHub token<input id="ghTok" type="password" autocomplete="off" value="${esc(ls('fuel-ghtoken'))}" placeholder="ghp_…"></label>
+  <div class="btns"><button class="btn">${ls('fuel-ghtoken')?'Save and sync now':'Turn on sync'}</button>${ls('fuel-ghtoken')?'<button class="btn alt" type="button" data-act="syncOff">Turn off</button>':''}</div><p class="note" id="symsg">${esc(syncText())}</p></form>
+  <div class="card"><h2>Backup</h2><p class="note">Without sync, your log is stored on this device only. Save a backup file to iCloud Drive now and then, and restore it on a new phone. Restoring merges with what's here.</p><div class="btns"><button class="btn" type="button" data-act="backup">Save backup</button><button class="btn alt" type="button" data-act="restore">Restore</button></div><p class="note" id="bmsg"></p></div>
   <div class="card"><h2>Tips</h2><p class="note">Protein, carbs and fat give 4, 4 and 9 kcal per gram, so the split line above shows whether your macro grams add up to your calorie goal. Sodium is in milligrams; the usual daily limit is 2,300 mg. For lowering cholesterol, the American Heart Association suggests keeping saturated fat to about 6% of calories, which is about 13 g on 2,000 kcal.</p></div>`;
   const upd=()=>{const f=new FormData($('#gform'));const p=num(f.get('protein'))*4,c=num(f.get('carbs'))*4,fa=num(f.get('fat'))*9,s=p+c+fa||1;
     $('#split').textContent=`Macros add up to ${fmt(p+c+fa)} kcal: ${R(p/s*100)}% protein, ${R(c/s*100)}% carbs, ${R(fa/s*100)}% fat.`};
@@ -679,6 +735,7 @@ document.addEventListener('click',e=>{
   if(a==='korean')return openKorean();
   if(a==='keepFood'){const f=saveFood(ctx.food);ctx.food=f;b.textContent='Saved to my foods';b.disabled=true;return}
   if(a==='backup')return exportData();
+  if(a==='syncOff'){ls('fuel-ghtoken','');ls('fuel-gistid','');ls('fuel-lastsync','');SY.msg='';return render()}
   if(a==='restore')return openSheet('Restore backup',`<p class="note">Pick a backup file, or paste the data you copied from the old claude.ai version.</p><div class="btns"><button class="btn" data-act="restoreFile">Choose backup file</button></div><label class="f" style="margin-top:14px">Or paste data<textarea id="pasteIn" rows="4"></textarea></label><div class="btns"><button class="btn alt" data-act="restorePaste">Import pasted data</button></div><p class="note" id="bmsg"></p>`);
   if(a==='restoreFile')return $('#restoreIn').click();
   if(a==='restorePaste'){$('#bmsg').textContent=importData($('#pasteIn').value);return}
@@ -712,6 +769,7 @@ document.addEventListener('input',e=>{
   if(e.target.id==='fq'){S.fq=e.target.value;fillFoods()}
 });
 document.addEventListener('submit',e=>{
+  if(e.target.id==='syncForm'){e.preventDefault();const v=$('#ghTok').value.trim();if(v!==ls('fuel-ghtoken'))ls('fuel-gistid','');ls('fuel-ghtoken',v);SY.msg='';if(v){syncNow().then(()=>{if(S.tab==='goals')render()})}else render();return}
   if(e.target.id==='keyForm'){e.preventDefault();try{const v=$('#usdaKey').value.trim();v?localStorage.setItem('fuel-usdakey',v):localStorage.removeItem('fuel-usdakey')}catch(er){}$('#kmsg').textContent='Saved.';return}
   if(e.target.id==='codeForm'){e.preventDefault();const c=$('#codeIn').value;stopScan();return onCode(c)}
   if(e.target.id==='wform'){e.preventDefault();saveWeight($('#wIn').value);return}
@@ -731,7 +789,7 @@ $('#restoreIn').addEventListener('change',async e=>{const f=e.target.files[0];e.
 ['#photo','#cam'].forEach(s=>$(s).addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f){if(!ctx.meal)ctx.meal=defMeal();handlePhoto(f)}}));
 
 /* ---------- start ---------- */
-S.local=true;S.ready=true;loadLocal();render();
+S.local=true;S.ready=true;loadLocal();render();syncNow();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
