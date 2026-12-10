@@ -388,10 +388,12 @@ function openAdd(meal){
   <button class="opt" data-act="restaurants"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3v8M4 3v5a3 3 0 006 0V3M7 11v10M17 3c-2 0-3 3-3 6s1 4 3 4v8"/></svg>Restaurants</button>
   <button class="opt" data-act="korean"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11h16a8 8 0 01-16 0zM9 7l2-4M14 7l3-4"/></svg>Korean foods</button>
   <button class="opt" data-act="manual"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Enter manually</button></div>
-  <form id="aForm"><input id="aq" type="search" enterkeyhint="search" placeholder="Search your foods or all databases" aria-label="Search foods"></form><div id="aall"></div><div class="list" id="alist"></div>`);
+  <form id="aForm"><input id="aq" type="search" enterkeyhint="search" placeholder="Search your foods or all databases" aria-label="Search foods"></form><div class="list" id="alist"></div><div class="list" id="offRes"></div>`);
   fillAdd();
 }
-function fillAdd(){const q=($('#aq')&&$('#aq').value||'').trim();$('#aall').innerHTML=q?`<button class="btn alt" data-act="allq" style="width:100%;margin:10px 0 2px">Search all databases for “${esc(q)}”</button>`:'';const fs=sortedFoods($('#aq')&&$('#aq').value).slice(0,40);$('#alist').innerHTML=fs.length?fs.map(f=>foodRow(f,'data-pick')).join(''):`<div class="empty" style="padding:12px 4px">${S.foods.length?'No foods match.':'No saved foods yet. Scan, search, or enter one above.'}</div>`}
+function fillAdd(){const q=($('#aq')&&$('#aq').value||'').trim();const fs=sortedFoods(q).slice(0,q?5:40);
+  $('#alist').innerHTML=fs.length?(q?'<h3 style="font-size:15px;margin:16px 4px 4px;color:var(--mute)">My foods</h3>':'')+fs.map(f=>foodRow(f,'data-pick')).join(''):(q?'':`<div class="empty" style="padding:12px 4px">${S.foods.length?'No foods match.':'No saved foods yet. Scan, search, or enter one above.'}</div>`);
+  if(q.length<2){LIVE.tok++;clearTimeout(LIVE.t);$('#offRes').innerHTML=''}else live(()=>runOffSearch(q))}
 
 function openLog(food,entry,ing){
   ctx.food=food;ctx.entry=entry||null;
@@ -609,8 +611,9 @@ function openIngPicker(){
 }
 function fillIng(){const fs=sortedFoods($('#iq')&&$('#iq').value).filter(f=>!f.isRecipe).slice(0,30);$('#ilist').innerHTML=fs.length?fs.map(f=>foodRow(f,'data-ipick')).join(''):'<div class="empty" style="padding:8px 4px">No saved foods match.</div>'}
 async function runIngSearch(q){
-  $('#iRes').innerHTML='<div class="spin"></div>';
+  const tok=++LIVE.tok;if(!$('#iRes').innerHTML)$('#iRes').innerHTML='<div class="spin"></div>';
   const kw=koWanted(q);const rs=await Promise.allSettled([kw?koSearch(q,10):Promise.resolve([]),usdaSearch(q),offSearch(q)]);
+  if(tok!==LIVE.tok||!$('#iRes'))return;
   ctx.ingRes=rankAll(rs.flatMap(r=>r.status==='fulfilled'?r.value:[]),q).slice(0,30);
   $('#iRes').innerHTML=ctx.ingRes.length?ctx.ingRes.map((f,i)=>`<button class="item" data-ires="${i}"><span class="t"><b>${esc(f.name)}${f.brand?' · '+esc(f.brand):''}</b><small>${esc(f.serving)} · ${esc(f.source||'')}</small></span><span class="kc">${fmt(f.cal)}</span></button>`).join(''):'<div class="empty" style="padding:8px 4px">Nothing found.</div>';
 }
@@ -677,13 +680,18 @@ function rankScore(f,q){
   return s;
 }
 const rankAll=(list,q)=>list.map((f,i)=>({f,i,s:rankScore(f,q)})).sort((a,b)=>b.s-a.s||a.i-b.i).map(o=>o.f);
+// search as you type: wait for a short pause, and ignore answers to older keystrokes
+const LIVE={t:0,tok:0};
+function live(fn,ms=450){clearTimeout(LIVE.t);LIVE.t=setTimeout(fn,ms)}
 async function runOffSearch(q){
-  $('#offRes').innerHTML='<div class="spin"></div>';
+  const tok=++LIVE.tok,inAdd=!!$('#aq');if(!$('#offRes'))return;
+  if(!$('#offRes').innerHTML||!inAdd)$('#offRes').innerHTML='<div class="spin"></div>';
   const kw=koWanted(q);const[u,o,k]=await Promise.allSettled([usdaSearch(q),offSearch(q),kw?koSearch(q,15):Promise.resolve([])]);
+  if(tok!==LIVE.tok||!$('#offRes'))return;
   const ks=k.status==='fulfilled'?k.value:[],us=u.status==='fulfilled'?u.value:[],os=o.status==='fulfilled'?o.value:[];ctx.offRes=rankAll([...ks,...us,...os],q);
   const src=f=>f.source==='USDA'?(f.dt==='Branded'?'USDA brands':'USDA'):f.source==='Korean food database'?'Korean DB':'Open Food Facts';
   const row=(f,i)=>`<button class="item" data-off="${i}"><span class="t"><b>${esc(f.name)}${f.brand?' · '+esc(f.brand):''}</b><small>${esc(f.serving)} · P ${R(f.protein)} · C ${R(f.carbs)} · F ${R(f.fat)} · ${src(f)}</small></span><span class="kc">${fmt(f.cal)}</span></button>`;
-  const mine=sortedFoods(q).sort((a,b)=>(b.uses||0)-(a.uses||0)||(b.lastUsed||0)-(a.lastUsed||0)).slice(0,5);
+  const mine=inAdd?[]:sortedFoods(q).sort((a,b)=>(b.uses||0)-(a.uses||0)||(b.lastUsed||0)-(a.lastUsed||0)).slice(0,5);
   const h3=t=>`<h3 style="font-size:15px;margin:16px 4px 4px;color:var(--mute)">${t}</h3>`;
   const warn=[u.status==='rejected'?(usdaKey()==='DEMO_KEY'?'USDA is busy on the shared key, so whole foods may be missing. Add your own free key under Goals.':'Could not reach USDA.'):'',o.status==='rejected'?'Could not reach Open Food Facts.':'',kw&&k.status==='rejected'?'Could not load the Korean database.':''].filter(Boolean);
   $('#offRes').innerHTML=(mine.length?h3('My foods')+mine.map(f=>foodRow(f,'data-mine')).join(''):'')+h3('Best matches')+(warn.length?`<div class="empty" style="padding:6px 4px">${warn.join(' ')}</div>`:'')+(ctx.offRes.length?ctx.offRes.slice(0,60).map(row).join(''):'<div class="empty" style="padding:6px 4px">Nothing found.</div>');
@@ -784,6 +792,9 @@ document.addEventListener('input',e=>{
     else if(N.includes(nm)){const cw=num(fm.elements.servingG&&fm.elements.servingG.value);F.base[nm]=F.w>0&&cw>0?num(e.target.value)*F.w/cw:num(e.target.value);if(!F.w&&cw>0)F.w=cw}}
   if(e.target.id==='sw'){const v=num(e.target.value),u=$('#unit');if(v&&u&&!u.querySelector('option[value=g]')){u.insertAdjacentHTML('beforeend','<option value="g">grams</option><option value="oz">ounces</option>')}updFacts()}
   if(e.target.id==='aq')fillAdd();
+  if(['offQ','iQ','koQ'].includes(e.target.id)){const q=e.target.value.trim(),id=e.target.id;
+    if(q.length<2){LIVE.tok++;clearTimeout(LIVE.t);return}
+    live(()=>id==='offQ'?runOffSearch(q):id==='iQ'?runIngSearch(q):runKorean(q),id==='koQ'?200:450)}
   if(e.target.id==='iq')fillIng();
   if(e.target.id==='rq')fillChain();
   if(e.target.id==='fq'){S.fq=e.target.value;fillFoods()}
@@ -797,7 +808,7 @@ document.addEventListener('submit',e=>{
   if(e.target.id==='iForm'){e.preventDefault();const q=$('#iQ').value.trim();if(q)runIngSearch(q);return}
   if(e.target.id==='rform'){e.preventDefault();return}
   if(e.target.id==='koForm'){e.preventDefault();const q=$('#koQ').value.trim();if(q)runKorean(q);return}
-  if(e.target.id==='aForm'){e.preventDefault();const q=$('#aq').value.trim();if(q)openOffSearch(q);return}
+  if(e.target.id==='aForm'){e.preventDefault();const q=$('#aq').value.trim();clearTimeout(LIVE.t);if(q)runOffSearch(q);$('#aq').blur();return}
   if(e.target.id==='offForm'){e.preventDefault();const q=$('#offQ').value.trim();if(q)runOffSearch(q);return}
   if(e.target.id!=='ff')return;e.preventDefault();
   const[f,keep]=formFood();if(!f.name)return;
