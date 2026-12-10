@@ -508,6 +508,7 @@ function rGoals(){
   <label class="f" style="margin-top:10px">GitHub token<input id="ghTok" type="password" autocomplete="off" value="${esc(ls('fuel-ghtoken'))}" placeholder="ghp_…"></label>
   <div class="btns"><button class="btn">${ls('fuel-ghtoken')?'Save and sync now':'Turn on sync'}</button>${ls('fuel-ghtoken')?'<button class="btn alt" type="button" data-act="syncOff">Turn off</button>':''}</div><p class="note" id="symsg">${esc(syncText())}</p></form>
   <div class="card"><h2>Backup</h2><p class="note">Without sync, your log is stored on this device only. Save a backup file to iCloud Drive now and then, and restore it on a new phone. Restoring merges with what's here.</p><div class="btns"><button class="btn" type="button" data-act="backup">Save backup</button><button class="btn alt" type="button" data-act="restore">Restore</button></div><p class="note" id="bmsg"></p></div>
+  <p class="note" style="text-align:center;margin:14px 0 0">Fuel Log version ${APPV}</p>
   <div class="card"><h2>Tips</h2><p class="note">Protein, carbs and fat give 4, 4 and 9 kcal per gram, so the split line above shows whether your macro grams add up to your calorie goal. Sodium is in milligrams; the usual daily limit is 2,300 mg. For lowering cholesterol, the American Heart Association suggests keeping saturated fat to about 6% of calories, which is about 13 g on 2,000 kcal.</p></div>`;
   const upd=()=>{const f=new FormData($('#gform'));const p=num(f.get('protein'))*4,c=num(f.get('carbs'))*4,fa=num(f.get('fat'))*9,s=p+c+fa||1;
     $('#split').textContent=`Macros add up to ${fmt(p+c+fa)} kcal: ${R(p/s*100)}% protein, ${R(c/s*100)}% carbs, ${R(fa/s*100)}% fat.`};
@@ -1000,7 +1001,16 @@ $('#restoreIn').addEventListener('change',async e=>{const f=e.target.files[0];e.
 /* ---------- start ---------- */
 S.local=true;S.ready=true;loadLocal();render();syncNow();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+// Updates: check for a new version whenever the app is opened or brought back, and reload once it's ready.
+const APPV='25';
+if('serviceWorker' in navigator&&location.protocol==='https:'){
+  const had=!!navigator.serviceWorker.controller;let reloaded=false;
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
+    const chk=()=>reg.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk()});setInterval(chk,30*60e3)}).catch(()=>{});
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had||reloaded)return;reloaded=true;
+    const busy=$('#shWrap').classList.contains('open')||document.activeElement&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
+    if(busy)toast('Fuel Log updated. It will refresh next time you open it.');else location.reload()});
+}
 }
 </script>
 </body>
