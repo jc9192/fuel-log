@@ -68,10 +68,17 @@ def row(f, src):
             mu = '' if mu.lower() == 'undetermined' else mu
             amt = p.get('amount') or 1
             desc = ' '.join(x for x in [('' if amt == 1 else str(r1(amt))), mu, p.get('modifier') or ''] if x).strip()
+        desc = re.sub(r'\([^)]*\)?', '', desc)
+        desc = re.sub(r'\b(\d+)\.0\b', r'\1', desc)
+        desc = re.sub(r',?\s*NS as to size', '', desc, flags=re.I)
+        desc = re.sub(r'\s+', ' ', desc).strip(' ,')
         desc = re.sub(r'^1\s+(?=\D)', '', desc)
+        if re.fullmatch(r'[\d.\s]+', desc or '0'):
+            continue
         if not desc or g <= 0 or desc.lower() in seen or 'quantity not specified' in desc.lower() or desc.lower() == 'guideline amount per fl oz of beverage':
             continue
         seen.add(desc.lower()); ports.append([desc[:40], r1(g)])
+    ports.sort(key=lambda p: (0 if 'medium' in p[0].lower() else 1, p[1]))
     return [name, src, round(v[2])] + [r1(x) for x in v[3:9]] + [round(v[9])] + [ports[:8]]
 
 
