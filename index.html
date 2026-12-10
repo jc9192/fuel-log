@@ -10,7 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Fuel Log">
-<meta name="theme-color" content="#1d4a37">
+<meta name="theme-color" content="#1c2447">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -23,10 +23,10 @@
 --bg:light-dark(#f7f6f2,#0f1311);--card:light-dark(#ffffff,#18201c);--ink:light-dark(#141815,#eef2ee);--mute:light-dark(#5f6a63,#9aa8a0);
 --line:light-dark(#e4e6e0,#26302b);--field:light-dark(#1d4a37,#173b2c);--fieldInk:#f3f8f2;--lime:#c6f06b;
 --p:#e2553f;--c:#e2a43a;--f:#3d7fd4;--bad:#d2412f;--track:light-dark(#eceee8,#222b26)}
-:root,:root[data-pal=forest]{--field:light-dark(#1d4a37,#173b2c);--lime:#c6f06b;--food:#f3ead2;--exc:#b9a3ff;--pro:#ff7a62;--carb:#f2bd55;--fat:#7fb2f5;--p:#e2553f;--c:#e2a43a;--f:#3d7fd4}
-:root[data-pal=midnight]{--field:light-dark(#1c2447,#161c38);--lime:#ffd166;--food:#ffffff;--exc:#c4a0ff;--pro:#ff6f91;--carb:#ffd166;--fat:#5fe0c9;--p:#e0456d;--c:#d9a520;--f:#1fa98f}
-:root[data-pal=charcoal]{--field:light-dark(#24272e,#1c1f24);--lime:#f7c948;--food:#f4f1ea;--exc:#5fd4c4;--pro:#ff6b81;--carb:#f7c948;--fat:#6fb7ff;--p:#e0435c;--c:#d9a520;--f:#3d8be0}
-:root[data-pal=plum]{--field:light-dark(#3b2149,#2e1a39);--lime:#ffc8e3;--food:#ffe8f3;--exc:#8fe3ff;--pro:#ff8fa3;--carb:#ffd479;--fat:#a5b4ff;--p:#e05a74;--c:#d9a520;--f:#5a6fe0}
+:root,:root[data-pal=forest]{--bg:light-dark(#f7f6f2,#0f1311);--card:light-dark(#ffffff,#18201c);--ink:light-dark(#141815,#eef2ee);--mute:light-dark(#5f6a63,#9aa8a0);--line:light-dark(#e4e6e0,#26302b);--track:light-dark(#eceee8,#222b26);--field:light-dark(#1d4a37,#173b2c);--lime:#c6f06b;--food:#f3ead2;--exc:#b9a3ff;--pro:#ff7a62;--carb:#f2bd55;--fat:#7fb2f5;--p:#e2553f;--c:#e2a43a;--f:#3d7fd4}
+:root[data-pal=midnight]{--bg:light-dark(#f3f5fb,#0c0f1e);--card:light-dark(#ffffff,#151a30);--ink:light-dark(#12162a,#eef1fa);--mute:light-dark(#5c647c,#9aa3bd);--line:light-dark(#e1e5f0,#252b47);--track:light-dark(#e9ecf5,#1f2540);--field:light-dark(#1c2447,#222b58);--lime:#ffd166;--food:#ffffff;--exc:#c4a0ff;--pro:#ff6f91;--carb:#ffd166;--fat:#5fe0c9;--p:#e0456d;--c:#d9a520;--f:#1fa98f}
+:root[data-pal=charcoal]{--bg:light-dark(#f4f4f5,#0f1012);--card:light-dark(#ffffff,#1a1c20);--ink:light-dark(#16171a,#eeeff1);--mute:light-dark(#63666d,#a0a3aa);--line:light-dark(#e3e4e7,#2a2d33);--track:light-dark(#ececee,#23262b);--field:light-dark(#24272e,#1c1f24);--lime:#f7c948;--food:#f4f1ea;--exc:#5fd4c4;--pro:#ff6b81;--carb:#f7c948;--fat:#6fb7ff;--p:#e0435c;--c:#d9a520;--f:#3d8be0}
+:root[data-pal=plum]{--bg:light-dark(#f8f4f9,#120c16);--card:light-dark(#ffffff,#1d1424);--ink:light-dark(#1b1220,#f3ecf6);--mute:light-dark(#6d6075,#ab9db3);--line:light-dark(#ebe2ef,#33263b);--track:light-dark(#f0e9f3,#2a1f31);--field:light-dark(#3b2149,#2e1a39);--lime:#ffc8e3;--food:#ffe8f3;--exc:#8fe3ff;--pro:#ff8fa3;--carb:#ffd479;--fat:#a5b4ff;--p:#e05a74;--c:#d9a520;--f:#5a6fe0}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
@@ -44,7 +44,7 @@ h1{font-size:28px;line-height:1.1}h2{font-size:20px}
 .slides{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;scrollbar-width:none;align-items:flex-start}
 .hero.nutr{overflow-y:auto;overscroll-behavior:contain}.slides::-webkit-scrollbar{display:none}
 .slides>.hero{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always}
-.dots{display:flex;justify-content:center;gap:6px;margin:8px 0 2px}.dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--field)}
+.dots{display:flex;justify-content:center;gap:6px;margin:8px 0 2px}.dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--ink)}
 @media (hover:hover) and (pointer:fine){.slides{cursor:grab}.slides.grab{cursor:grabbing;scroll-snap-type:none;user-select:none}.dots i{cursor:pointer;width:9px;height:9px}}
 .hero.nutr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 18px;align-items:start;align-content:start;font-size:13px}
 .nutr h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;opacity:.7;margin:6px 0 4px}
@@ -135,7 +135,7 @@ input,select,textarea{font-size:16px;background:var(--bg);border:1px solid var(-
 .hist{display:flex;align-items:flex-end;gap:4px;height:200px;position:relative;margin-top:28px}
 .hist .col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;position:relative}
 .hist .col i{display:block;background:var(--field);border-radius:6px 6px 2px 2px;min-height:2px}
-.hist .col .exs{position:absolute;left:0;right:0;border-radius:6px 6px 0 0;background:repeating-linear-gradient(135deg,rgba(80,160,220,.35) 0 4px,rgba(80,160,220,.15) 4px 8px);border:1px dashed rgba(80,160,220,.7);border-bottom:0}
+.hist .col .exs{position:absolute;left:0;right:0;border-radius:6px 6px 0 0;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--exc) 55%,transparent) 0 4px,color-mix(in srgb,var(--exc) 22%,transparent) 4px 8px);border:1px dashed color-mix(in srgb,var(--exc) 85%,#000 0%);border-bottom:0}
 .hist .col i{position:relative;z-index:1}
 .hist .col i.over{background:var(--p)}.hist .col i.none{background:var(--track)}
 .goal{position:absolute;left:0;right:0;border-top:2px dashed var(--mute);pointer-events:none}
@@ -167,7 +167,7 @@ td:first-child,th:first-child{text-align:left}th{font-weight:500;color:var(--mut
 <input type="file" id="photo" accept="image/*" hidden>
 <input type="file" id="restoreIn" accept="application/json,.json" hidden>
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
-<script>try{document.documentElement.dataset.pal=localStorage.getItem('fuel-pal')||'midnight'}catch(e){}</script>
+<script>function setPal(k){document.documentElement.dataset.pal=k;const m=document.querySelector('meta[name=theme-color]');if(m)m.content={forest:'#1d4a37',midnight:'#1c2447',charcoal:'#24272e',plum:'#3b2149'}[k]||'#1c2447'}try{setPal(localStorage.getItem('fuel-pal')||'midnight')}catch(e){setPal('midnight')}</script>
 <script src="zxing.min.js"></script>
 <script>
 {
@@ -483,7 +483,7 @@ function rHist(){
   const logged=d=>entries(d).length>0;
   const avg=(n)=>{const ds=[];for(let i=0;i<n;i++){const d=addD(today(),-i);if(logged(d))ds.push(totals(d))}const a={};N.forEach(k=>a[k]=ds.length?ds.reduce((s,t)=>s+t[k],0)/ds.length:0);return[a,ds.length]};
   const[a7,n7]=avg(7),[a30,n30]=avg(30);
-  $('#main').innerHTML=progressCard()+`<div class="card"><h2>Calories, last 14 days</h2><p class="note">Bars are food eaten. The striped blue cap is extra room earned by exercise on top of your ${fmt(g.cal)} kcal goal. A bar turns red when it goes over goal plus exercise.</p>
+  $('#main').innerHTML=progressCard()+`<div class="card"><h2>Calories, last 14 days</h2><p class="note">Bars are food eaten. The striped cap is extra room earned by exercise on top of your ${fmt(g.cal)} kcal goal. A bar turns red when it goes over goal plus exercise.</p>
   <div class="hist">${days.map((d,i)=>{const ex=exTotal(d);return `<div class="col" title="${esc(d)}: ${fmt(cals[i])} kcal eaten${ex?`, ${fmt(ex)} burned`:''}">${ex?`<b class="exs" style="bottom:${g.cal/mx*100}%;height:${ex/mx*100}%"></b>`:''}<i class="${!logged(d)?'none':cals[i]>effGoals(d).cal?'over':''}" style="height:${cals[i]/mx*100}%"></i></div>`}).join('')}
   <div class="goal" style="bottom:${g.cal/mx*100}%"><span>goal</span></div></div>
   <div class="dl">${days.map(d=>`<span>${pd(d).toLocaleDateString(undefined,{weekday:'narrow'})}<br>${pd(d).getDate()}</span>`).join('')}</div></div>
@@ -1067,7 +1067,7 @@ $('#restoreIn').addEventListener('change',async e=>{const f=e.target.files[0];e.
 
 const PALS=[['forest','Forest'],['midnight','Midnight'],['charcoal','Charcoal'],['plum','Plum']];
 const PALC={forest:['#1d4a37','#f3ead2','#ff7a62','#f2bd55','#7fb2f5'],midnight:['#1c2447','#ffffff','#ff6f91','#ffd166','#5fe0c9'],charcoal:['#24272e','#f4f1ea','#ff6b81','#f7c948','#6fb7ff'],plum:['#3b2149','#ffe8f3','#ff8fa3','#ffd479','#a5b4ff']};
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.pal[data-pal]');if(!b)return;const k=b.dataset.pal;document.documentElement.dataset.pal=k;try{localStorage.setItem('fuel-pal',k)}catch(x){}document.querySelectorAll('.pal').forEach(x=>x.classList.toggle('on',x===b))});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.pal[data-pal]');if(!b)return;const k=b.dataset.pal;setPal(k);try{localStorage.setItem('fuel-pal',k)}catch(x){}document.querySelectorAll('.pal').forEach(x=>x.classList.toggle('on',x===b))});
 /* ---------- mouse: drag the top slides like a swipe, or click the dots ---------- */
 {let M=null;const go=(sl,i)=>{i=Math.max(0,Math.min(sl.children.length-1,i));sl.scrollTo({left:i*sl.clientWidth,behavior:'smooth'})};
 document.addEventListener('mousedown',e=>{const sl=e.target.closest&&e.target.closest('#slides');if(!sl||e.button!==0||e.target.closest('input,select,textarea'))return;
@@ -1080,7 +1080,7 @@ document.addEventListener('click',e=>{const d=e.target.closest&&e.target.closest
 S.local=true;S.ready=true;loadLocal();render();syncNow();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 // Updates: check for a new version whenever the app is opened or brought back, and reload once it's ready.
-const APPV='38';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
+const APPV='39';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const had=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
