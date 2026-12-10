@@ -344,7 +344,8 @@ function nutrPanel(d,t){
   <div><h3>Vitamins</h3>${['vitA','vitC','vitD','vitE','vitK','b6','b12','folate'].map(r).join('')}</div>
   <p class="nnote">${M.of?`Detailed data from ${M.n} of ${M.of} foods logged${M.n<M.of?', so real totals are likely higher':''}. % = share of the daily value; orange/red are limits.`:'Log food to see vitamins and minerals.'}</p></section>`;
 }
-const qtyText=(q,s,e)=>e&&e.unit&&e.unit!=='serv'?`${r1(e.amt)} ${e.unit}`:`${r1(q)} × ${s||'serving'}`;
+const fr=v=>{const w=Math.floor(v+1e-9),f=Math.round((v-w)*100)/100,F={0.25:'¼',0.33:'⅓',0.5:'½',0.67:'⅔',0.75:'¾'}[f];return F?(w?w:'')+F:String(Math.round(v*100)/100)};
+const qtyText=(q,s,e)=>e&&e.unit&&e.unit!=='serv'?`${fr(num(e.amt))} ${e.unit}`:`${r1(q)} × ${s||'serving'}`;
 const servW=f=>{if(num(f.servingG))return num(f.servingG);const m=String(f.serving||'').match(/([\d.]+)\s*(g|ml|mL)\b/);return m?parseFloat(m[1]):0};
 const pLabel=p=>/^[\d.]+\s*(g|grams?|ml)$/i.test(String(p.l).trim())?`serving (${R(p.g)} g)`:/\d\s*(g|ml)\b/i.test(p.l)?p.l:`${p.l} (${R(p.g)} g)`;
 const ports=f=>(Array.isArray(f.portions)?f.portions:[]).filter(p=>p&&p.l&&num(p.g)>0).map(p=>{const m=String(p.l).match(/([\d.]+)\s*g\b/i);return m&&parseFloat(m[1])>0?{...p,g:parseFloat(m[1])}:p});
@@ -938,7 +939,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.chain)return openChain(b.dataset.chain);
   if(b.dataset.ritem){const ch=ctx.chain,it=ch&&ch.items[+b.dataset.ritem];if(it)openLog(restFood(ch,it));return}
   if(b.dataset.pick){const f=S.foods.find(x=>x.id===b.dataset.pick);if(f)openLog(f);return}
-  if(b.dataset.q){const i=$('#qty'),u=$('#unit').value,st=u==='serv'?.25:/^p\d/.test(u)?.5:u==='oz'||u==='floz'?.5:10;i.value=Math.round(Math.max(st,qtyV()+parseFloat(b.dataset.q)*st)*100)/100;updFacts();return}
+  if(b.dataset.q){const i=$('#qty'),u=$('#unit').value,st=u==='serv'?.25:/^p\d/.test(u)?.25:u==='oz'||u==='floz'?.5:10;i.value=Math.round(Math.max(st,qtyV()+parseFloat(b.dataset.q)*st)*100)/100;updFacts();return}
   if(b.dataset.serv){const un=$('#unit');if(!unitPort(un.value))un.value=ctx.ports&&ctx.ports.length?'p0':'serv';$('#qty').value=b.dataset.serv;updFacts();return}
   const a=b.dataset.act;if(!a)return;
   if(a==='scanLive')return openScanner();
