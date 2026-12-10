@@ -710,7 +710,20 @@ async function usdaGet(code){const fs=await usdaSearch(code,true);return fs.find
 let RIDX=null;const RC={};
 async function loadIdx(){if(!RIDX){const r=await fetch('restaurants/index.json');if(!r.ok)throw new Error('idx');RIDX=await r.json()}return RIDX}
 async function loadChain(id){if(!RC[id]){const r=await fetch('restaurants/'+encodeURIComponent(id)+'.json');if(!r.ok)throw new Error('chain');RC[id]=await r.json()}return RC[id]}
-const restFood=(ch,it)=>{const[c,n,v,s,cal,fat,sat,na,carb,fib,sug,pro]=it;return{name:n+(v?` (${v})`:''),brand:ch.name,serving:s||'1 serving',cal:num(cal),fat:num(fat),satfat:num(sat),sodium:num(na),carbs:num(carb),fiber:num(fib),sugar:num(sug),protein:num(pro),source:ch.name+' menu'}};
+const restFood=(ch,it)=>{const[c,n,v,s,cal,fat,sat,na,carb,fib,sug,pro]=it;return{name:n+(v&&String(v).trim()?` (${String(v).trim()})`:''),brand:ch.name,serving:s||'1 serving',cal:num(cal),fat:num(fat),satfat:num(sat),sodium:num(na),carbs:num(carb),fiber:num(fib),sugar:num(sug),protein:num(pro),source:ch.name+' menu'}};
+// restaurant menus inside the main search: "starbucks shaken espresso", "dunkin latte", or just "shaken espresso"
+let RALL=null;
+async function loadAllChains(){if(RALL)return RALL;const ix=await loadIdx();const cs=await Promise.all(ix.chains.map(c=>loadChain(c.id).catch(()=>null)));
+  RALL=cs.filter(Boolean).map(ch=>({ch,words:ch.name.toLowerCase().replace(/[^a-z0-9 ]/g,'').split(' ').filter(w=>w.length>2),items:ch.items.map(it=>({it,k:' '+(it[0]+' '+it[1]+' '+(it[2]||'')).toLowerCase().replace(/[^a-z0-9]+/g,' ')+' '}))}));return RALL}
+async function restSearch(q,lim=25){
+  const all=await loadAllChains();let ws=q.toLowerCase().replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(Boolean);
+  const named=all.filter(c=>c.words.some(w=>ws.includes(w)||ws.includes(w.replace(/s$/,''))));
+  if(named.length)ws=ws.filter(w=>!named.some(c=>c.words.includes(w)||c.words.includes(w+'s')));
+  if(!ws.length)return[];
+  const pool=named.length?named:all,out=[];
+  pool.forEach(c=>c.items.forEach(({it,k})=>{if(ws.every(w=>k.includes(' '+w)))out.push({f:restFood(c.ch,it),l:it[1].length})}));
+  out.sort((a,b)=>a.l-b.l);return out.slice(0,lim).map(o=>({...o.f,rest:true}));
+}
 async function openRestaurants(){
   openSheet('Restaurants','<div class="spin"></div>');
   try{const ix=await loadIdx();
@@ -725,7 +738,7 @@ async function openChain(id){
 }
 function fillChain(){
   const ch=ctx.chain,q=($('#rq')&&$('#rq').value||'').toLowerCase().trim();let last='',h='';
-  ch.items.forEach((it,i)=>{if(q&&!(it[0]+' '+it[1]+' '+it[2]).toLowerCase().includes(q))return;
+  const qw=q.split(/\s+/).filter(Boolean);ch.items.forEach((it,i)=>{const hay=(it[0]+' '+it[1]+' '+it[2]).toLowerCase();if(qw.length&&!qw.every(w=>hay.includes(w)))return;
     if(it[0]!==last){last=it[0];h+=`<h3 style="font-size:15px;margin:16px 4px 4px;color:var(--mute)">${esc(last)}</h3>`}
     h+=`<button class="item" data-ritem="${i}"><span class="t"><b>${esc(it[1])}${it[2]?' · '+esc(it[2]):''}</b><small>${esc(it[3]||'1 serving')} · P ${R(num(it[11]))} · C ${R(num(it[8]))} · F ${R(num(it[5]))}</small></span><span class="kc">${fmt(num(it[4]))}</span></button>`});
   $('#rlist').innerHTML=h||'<div class="empty" style="padding:12px 4px">Nothing matches.</div>';
@@ -818,7 +831,7 @@ function openIngPicker(){
 function fillIng(){const fs=sortedFoods($('#iq')&&$('#iq').value).filter(f=>!f.isRecipe).slice(0,30);$('#ilist').innerHTML=fs.length?fs.map(f=>foodRow(f,'data-ipick')).join(''):'<div class="empty" style="padding:8px 4px">No saved foods match.</div>'}
 async function runIngSearch(q){
   const tok=++LIVE.tok;if(!$('#iRes').innerHTML)$('#iRes').innerHTML='<div class="spin"></div>';
-  const kw=koWanted(q);const rs=await Promise.allSettled([basicSearch(q,25),kw?koSearch(q,10):Promise.resolve([]),usdaSearch(q),offSearch(q)]);
+  const kw=koWanted(q);const rs=await Promise.allSettled([basicSearch(q,25),kw?koSearch(q,10):Promise.resolve([]),restSearch(q,10),usdaSearch(q),offSearch(q)]);
   if(tok!==LIVE.tok||!$('#iRes'))return;
   ctx.ingRes=rankAll(dedupe(rs.flatMap(r=>r.status==='fulfilled'?r.value:[])),q).slice(0,30);
   $('#iRes').innerHTML=ctx.ingRes.length?ctx.ingRes.map((f,i)=>`<button class="item" data-ires="${i}"><span class="t"><b>${esc(f.name)}${f.brand?' · '+esc(f.brand):''}</b><small>${esc(f.serving)} · ${esc(f.source||'')}</small></span><span class="kc">${fmt(f.cal)}</span></button>`).join(''):'<div class="empty" style="padding:8px 4px">Nothing found.</div>';
@@ -878,7 +891,7 @@ function rankScore1(f,q){
   if(qw.length&&/^(fish|crustacean|mollusk|beverage|spice|nut|seed|cereal|cheese|lettuce)$/.test(hd(0).join(' '))&&hd(1)[0]===qw[0])hi=1;const head=hd(hi).join(' ');
   const bw=brand.split(/[^a-z0-9ㄱ-힝]+/).filter(Boolean).map(SING),hay=new Set([...nw,...bw]);
   const brandHit=qw.some(w=>bw.includes(w)||brand.replace(/\s/g,'')===w);
-  let s=f.source==='USDA'?({Foundation:34,'SR Legacy':36,'Survey (FNDDS)':40,Branded:6}[f.dt]??10):f.source==='Korean food database'?(f.brand?8:36):6;
+  let s=f.rest?28:f.source==='USDA'?({Foundation:34,'SR Legacy':36,'Survey (FNDDS)':40,Branded:6}[f.dt]??10):f.source==='Korean food database'?(f.brand?8:36):6;
   if(brandHit)s+=45;
   // standard (unbranded) USDA foods beat brand-name products unless you searched for a brand
   const generic=f.source==='USDA'&&f.dt!=='Branded'&&!/\b[A-Z]{3,}\b/.test(String(f.name||''))||f.source==='Korean food database'&&!f.brand;
@@ -908,10 +921,10 @@ function live(fn,ms=450){clearTimeout(LIVE.t);LIVE.t=setTimeout(fn,ms)}
 async function runOffSearch(q){
   const tok=++LIVE.tok,inAdd=!!$('#aq');if(!$('#offRes'))return;
   if(!$('#offRes').innerHTML||!inAdd)$('#offRes').innerHTML='<div class="spin"></div>';
-  const kw=koWanted(q);const[u,o,k,bs]=await Promise.allSettled([usdaSearch(q),offSearch(q),kw?koSearch(q,15):Promise.resolve([]),basicSearch(q)]);
+  const kw=koWanted(q);const[u,o,k,bs,rr]=await Promise.allSettled([usdaSearch(q),offSearch(q),kw?koSearch(q,15):Promise.resolve([]),basicSearch(q),restSearch(q)]);
   if(tok!==LIVE.tok||!$('#offRes'))return;
-  const ks=k.status==='fulfilled'?k.value:[],bb=bs.status==='fulfilled'?bs.value:[],us=u.status==='fulfilled'?u.value:[],os=o.status==='fulfilled'?o.value:[];ctx.offRes=rankAll(dedupe([...bb,...ks,...us,...os]),q);
-  const src=f=>f.source==='USDA'?(f.dt==='Branded'||/\b[A-Z]{3,}\b/.test(f.name)?'USDA brands':'Standard'):f.source==='Korean food database'?'Korean DB':'Open Food Facts';
+  const ks=k.status==='fulfilled'?k.value:[],bb=bs.status==='fulfilled'?bs.value:[],us=u.status==='fulfilled'?u.value:[],os=o.status==='fulfilled'?o.value:[];const rs2=rr.status==='fulfilled'?rr.value:[];ctx.offRes=rankAll(dedupe([...bb,...ks,...rs2,...us,...os]),q);
+  const src=f=>f.rest?'Restaurant':f.source==='USDA'?(f.dt==='Branded'||/\b[A-Z]{3,}\b/.test(f.name)?'USDA brands':'Standard'):f.source==='Korean food database'?'Korean DB':'Open Food Facts';
   const row=(f,i)=>`<button class="item" data-off="${i}"><span class="t"><b>${esc(f.name)}${f.brand?' · '+esc(f.brand):''}</b><small>${esc(f.serving)} · P ${R(f.protein)} · C ${R(f.carbs)} · F ${R(f.fat)} · ${src(f)}</small></span><span class="kc">${fmt(f.cal)}</span></button>`;
   const mine=inAdd?[]:sortedFoods(q).sort((a,b)=>(b.uses||0)-(a.uses||0)||(b.lastUsed||0)-(a.lastUsed||0)).slice(0,5);
   const h3=t=>`<h3 style="font-size:15px;margin:16px 4px 4px;color:var(--mute)">${t}</h3>`;
@@ -1080,7 +1093,7 @@ document.addEventListener('click',e=>{const d=e.target.closest&&e.target.closest
 S.local=true;S.ready=true;loadLocal();render();syncNow();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 // Updates: check for a new version whenever the app is opened or brought back, and reload once it's ready.
-const APPV='39';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
+const APPV='40';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const had=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
