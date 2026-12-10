@@ -13,7 +13,11 @@ CHAINS = {'mcdonalds': "McDonald's", 'chick-fil-a': 'Chick-fil-A', 'taco-bell': 
           'burger-king': 'Burger King', 'chipotle': 'Chipotle', 'subway': 'Subway', 'starbucks': 'Starbucks',
           'panera-bread': 'Panera Bread', 'five-guys': 'Five Guys', 'in-n-out-burger': 'In-N-Out Burger',
           'popeyes': 'Popeyes', 'kfc': 'KFC', 'panda-express': 'Panda Express', 'dominos-pizza': "Domino's",
-          'pizza-hut': 'Pizza Hut'}
+          'pizza-hut': 'Pizza Hut',
+          # coffee, donut and smoothie shops
+          'dunkin-donuts': "Dunkin'", 'caribou-coffee': 'Caribou Coffee', 'tim-hortons': 'Tim Hortons',
+          'krispy-kreme': 'Krispy Kreme', 'jamba-juice': 'Jamba', 'smoothie-king': 'Smoothie King',
+          'tropical-smoothie-cafe': 'Tropical Smoothie Cafe'}
 SKIP = re.compile(r'^(calculator|healthy|weight-watchers|popular|gluten-free|discontinued|allergens|keto|vegan|vegetarian|low-carb|kids|menu-prices|coupons)$')
 SKIPCAT = re.compile(r'menu hacks|secret menu|discontinued', re.I)
 UA = 'FuelLogMenuBuilder/1.0 (personal nutrition app; monthly refresh)'
