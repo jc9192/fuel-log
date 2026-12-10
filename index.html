@@ -483,18 +483,18 @@ function openSheet(title,body){$('#sheet').classList.remove('typing');if(!/^Scan
 function fitSheet(){const vv=window.visualViewport,sh=$('#sheet');if(!vv||!sh)return;const kb=Math.max(0,innerHeight-vv.height-vv.offsetTop);
   sh.style.bottom=kb+'px';sh.style.maxHeight=Math.round((kb?vv.height-8:innerHeight*.9))+'px';if(kb&&document.activeElement&&sh.contains(document.activeElement))window.scrollTo(0,0)}
 if(window.visualViewport){visualViewport.addEventListener('resize',fitSheet);visualViewport.addEventListener('scroll',fitSheet)}
-document.addEventListener('focusin',e=>{if(e.target.matches&&e.target.matches('.sheet input[type=search]')){setTimeout(()=>{fitSheet();e.target.scrollIntoView({block:'nearest'})},300)}});
+document.addEventListener('focusin',e=>{if(e.target.matches&&e.target.matches('.sheet input[type=search]')){fitSheet();setTimeout(fitSheet,350)}});
 function closeSheet(){stopScan();$('#shWrap').classList.remove('open');document.body.style.overflow=''}
 let ctx={};
 function openAdd(meal){
   ctx={meal:meal||defMeal()};
-  openSheet('Add to '+ctx.meal,`<div class="opts">
+  openSheet('Add to '+ctx.meal,`<form id="aForm"><input id="aq" type="search" enterkeyhint="search" placeholder="Search your foods or all databases" aria-label="Search foods"></form><div class="opts">
   <button class="opt" data-act="scanLive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>Scan barcode</button>
   <button class="opt" data-act="offSearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>Search all foods</button>
   <button class="opt" data-act="restaurants"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3v8M4 3v5a3 3 0 006 0V3M7 11v10M17 3c-2 0-3 3-3 6s1 4 3 4v8"/></svg>Restaurants</button>
   <button class="opt" data-act="korean"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11h16a8 8 0 01-16 0zM9 7l2-4M14 7l3-4"/></svg>Korean foods</button>
   <button class="opt" data-act="manual"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Enter manually</button></div>
-  <form id="aForm"><input id="aq" type="search" enterkeyhint="search" placeholder="Search your foods or all databases" aria-label="Search foods"></form><div class="list" id="alist"></div><div class="list" id="offRes"></div>`);
+  <div class="list" id="alist"></div><div class="list" id="offRes"></div>`);
   fillAdd();
 }
 function fillAdd(){const q=($('#aq')&&$('#aq').value||'').trim();$('#sheet').classList.toggle('typing',!!q);const fs=sortedFoods(q).slice(0,q?5:40);
