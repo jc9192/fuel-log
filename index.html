@@ -23,6 +23,10 @@
 --bg:light-dark(#f7f6f2,#0f1311);--card:light-dark(#ffffff,#18201c);--ink:light-dark(#141815,#eef2ee);--mute:light-dark(#5f6a63,#9aa8a0);
 --line:light-dark(#e4e6e0,#26302b);--field:light-dark(#1d4a37,#173b2c);--fieldInk:#f3f8f2;--lime:#c6f06b;
 --p:#e2553f;--c:#e2a43a;--f:#3d7fd4;--bad:#d2412f;--track:light-dark(#eceee8,#222b26)}
+:root,:root[data-pal=forest]{--field:light-dark(#1d4a37,#173b2c);--lime:#c6f06b;--food:#f3ead2;--exc:#b9a3ff;--pro:#ff7a62;--carb:#f2bd55;--fat:#7fb2f5;--p:#e2553f;--c:#e2a43a;--f:#3d7fd4}
+:root[data-pal=midnight]{--field:light-dark(#1c2447,#161c38);--lime:#ffd166;--food:#ffffff;--exc:#c4a0ff;--pro:#ff6f91;--carb:#ffd166;--fat:#5fe0c9;--p:#e0456d;--c:#d9a520;--f:#1fa98f}
+:root[data-pal=charcoal]{--field:light-dark(#24272e,#1c1f24);--lime:#f7c948;--food:#f4f1ea;--exc:#5fd4c4;--pro:#ff6b81;--carb:#f7c948;--fat:#6fb7ff;--p:#e0435c;--c:#d9a520;--f:#3d8be0}
+:root[data-pal=plum]{--field:light-dark(#3b2149,#2e1a39);--lime:#ffc8e3;--food:#ffe8f3;--exc:#8fe3ff;--pro:#ff8fa3;--carb:#ffd479;--fat:#a5b4ff;--p:#e05a74;--c:#d9a520;--f:#5a6fe0}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
@@ -47,6 +51,8 @@ h1{font-size:28px;line-height:1.1}h2{font-size:20px}
 .nr{display:grid;grid-template-columns:1fr auto;align-items:baseline;padding:3px 0}.nr b{font-weight:600;white-space:nowrap}.nr small{opacity:.7;font-weight:400}
 .nt{grid-column:1/-1;height:4px;border-radius:2px;background:rgba(255,255,255,.16);margin-top:3px;overflow:hidden}.nt i{display:block;height:100%;border-radius:2px}
 .nnote{grid-column:1/-1;font-size:12px;opacity:.75;margin:8px 0 0}
+.pals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}.pal{border:2px solid var(--line);background:var(--card);border-radius:14px;padding:8px 6px;font-size:13px;font-weight:600;cursor:pointer;display:grid;gap:6px;justify-items:center}.pal.on{border-color:var(--ink)}
+.sw4{width:100%;height:34px;border-radius:9px;background:var(--a);display:flex;align-items:center;justify-content:center;gap:4px}.sw4 i{width:10px;height:10px;border-radius:50%}.sw4 i:nth-child(1){background:var(--b)}.sw4 i:nth-child(2){background:var(--c2)}.sw4 i:nth-child(3){background:var(--d)}.sw4 i:nth-child(4){background:var(--e)}
 .eq{display:flex;align-items:flex-start;justify-content:space-between;gap:2px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.14)}
 .bars{container-type:inline-size}.eq div{text-align:center;min-width:0;flex:1 1 auto}.eq b{display:block;font-family:Outfit,Inter,sans-serif;font-size:min(18px,6.2cqw);font-weight:600;line-height:1.1;white-space:nowrap}
 .eq small{display:block;font-size:11px;opacity:.7;margin-top:2px;line-height:1.2}.eq i{font-style:normal;opacity:.55;font-size:min(16px,5cqw);line-height:20px;flex:none}
@@ -57,7 +63,7 @@ h1{font-size:28px;line-height:1.1}h2{font-size:20px}
 .ring .in{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
 .ring .big{font-size:38px;font-weight:700;line-height:1}.ring .lab{font-size:12px;opacity:.85;line-height:1.25}
 .ring .two{font-size:32px}.ring .mid{font-size:26px;font-weight:700;line-height:1;margin-top:8px;padding-top:7px;border-top:1px solid rgba(255,255,255,.18)}
-.hero{--food:#f3ead2;--exc:#b9a3ff}.ring .c-food,.eq .c-food b{color:var(--food)}.ring .c-exc{color:var(--exc)}.ring .coral{color:#ff8a73}
+.ring .c-food,.eq .c-food b{color:var(--food)}.ring .c-exc{color:var(--exc)}.ring .coral{color:#ff8a73}
 .bars{display:grid;gap:12px}
 .bar .row{display:flex;justify-content:space-between;font-size:14px;gap:8px}.bar .row b{font-weight:600}
 .bar .row span{white-space:nowrap;opacity:.85}
@@ -161,6 +167,7 @@ td:first-child,th:first-child{text-align:left}th{font-weight:500;color:var(--mut
 <input type="file" id="photo" accept="image/*" hidden>
 <input type="file" id="restoreIn" accept="application/json,.json" hidden>
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
+<script>try{document.documentElement.dataset.pal=localStorage.getItem('fuel-pal')||'forest'}catch(e){}</script>
 <script src="zxing.min.js"></script>
 <script>
 {
@@ -324,7 +331,7 @@ function rToday(){
   ${exk?`<circle cx="75" cy="75" r="64" fill="none" style="stroke:var(--exc)" stroke-width="14" stroke-dasharray="${exA} ${C}" stroke-dashoffset="${-C*base/g.cal}"/>`:''}
   <circle cx="75" cy="75" r="64" fill="none" style="stroke:${t.cal>g.cal?'#ff8a73':'var(--food)'};transition:stroke-dashoffset .5s" stroke-width="14" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-pc)}"/></svg>
   <div class="in">${exk?`<span class="big two num ${base-t.cal<0?'coral':'c-food'}">${fmt(Math.abs(base-t.cal))}</span><span class="mid num ${left<0?'coral':'c-exc'}">${fmt(Math.abs(left))}</span><span class="lab">kcal ${left<0?'over':'left'}</span>`:`<span class="big num ${left<0?'coral':''}">${fmt(Math.abs(left))}</span><span class="lab">${left<0?'kcal over':'kcal left'}</span><span class="lab">${fmt(t.cal)} of ${fmt(g.cal)} eaten</span>`}</div></div>
-  <div class="bars">${bar('protein','#ff7a62')}${bar('carbs','#f2bd55')}${bar('fat','#7fb2f5')}<div class="eq" aria-label="Calorie budget"><div><b>${fmt(base)}</b><small>Goal</small></div><i>−</i><div><b>${fmt(t.cal)}</b><small>Food</small></div>${exk?`<i>+</i><div class="ex"><b>${fmt(exk)}</b><small>Exercise</small></div>`:''}<i>=</i><div class="res ${left<0?'over':exk?'sky':''}"><b>${fmt(Math.abs(left))}</b><small>${left<0?'Over':exk?'Left with exercise':'Left'}</small></div></div>
+  <div class="bars">${bar('protein','var(--pro)')}${bar('carbs','var(--carb)')}${bar('fat','var(--fat)')}<div class="eq" aria-label="Calorie budget"><div><b>${fmt(base)}</b><small>Goal</small></div><i>−</i><div><b>${fmt(t.cal)}</b><small>Food</small></div>${exk?`<i>+</i><div class="ex"><b>${fmt(exk)}</b><small>Exercise</small></div>`:''}<i>=</i><div class="res ${left<0?'over':exk?'sky':''}"><b>${fmt(Math.abs(left))}</b><small>${left<0?'Over':exk?'Left with exercise':'Left'}</small></div></div>
 </div></section>${nutrPanel(d,t)}</div>
   <div class="dots"><i class="on"></i><i></i></div>
   <div class="minis">${S.weights[d]?`<span class="chip">${esc(S.weights[d])} lb</span>`:`<button class="chip" data-act="wlog">Log weight</button>`}</div>
@@ -518,6 +525,7 @@ function rGoals(){
   $('#main').innerHTML=`<form class="card" id="gform"><div class="grid2">${N.map(k=>`<label class="f">${LBL[k]} (${U[k]})<input inputmode="decimal" name="${k}" value="${esc(g[k])}"></label>`).join('')}</div>
   <h2 style="margin-top:18px">Weight</h2><div class="grid2" style="margin-top:8px"><label class="f">Starting weight (lb)<input inputmode="decimal" name="startW" value="${esc(g.startW||'')}"></label><label class="f">Goal weight (lb)<input inputmode="decimal" name="goalW" value="${esc(g.goalW||'')}"></label></div>
   <p class="note" id="split"></p><div class="btns"><button class="btn">Save goals</button></div><p class="note" id="gsaved"></p></form>
+  <div class="card"><h2>Colors</h2><div class="pals">${PALS.map(([k,l])=>`<button type="button" class="pal ${(document.documentElement.dataset.pal||'forest')===k?'on':''}" data-pal="${k}" aria-label="${l}"><span class="sw4" style="--a:${PALC[k][0]};--b:${PALC[k][1]};--c2:${PALC[k][2]};--d:${PALC[k][3]};--e:${PALC[k][4]}"><i></i><i></i><i></i><i></i></span>${l}</button>`).join('')}</div></div>
   <form class="card" id="keyForm"><h2>Food databases</h2><p class="note">Scans and searches check your own foods first, then Open Food Facts and the USDA database. USDA works with a shared key that runs out quickly. A free personal key from <a href="https://fdc.nal.usda.gov/api-key-signup" target="_blank" rel="noopener">fdc.nal.usda.gov</a> removes the limit.</p><label class="f" style="margin-top:10px">USDA API key<input id="usdaKey" autocomplete="off" value="${esc(usdaKey()==='DEMO_KEY'?'':usdaKey())}" placeholder="Using the shared key"></label><div class="btns"><button class="btn alt">Save key</button></div><p class="note" id="kmsg"></p></form>
   <form class="card" id="syncForm"><h2>Sync phone and laptop</h2><p class="note">Keeps every device you use in step through a secret gist (a hidden file) on your GitHub account. Use the same token on each device.</p>
   <p class="note"><a href="https://github.com/settings/tokens/new?scopes=gist&description=Fuel%20Log%20sync" target="_blank" rel="noopener">Make a token on GitHub</a>, with only the "gist" box ticked, then paste it here.</p>
@@ -1057,6 +1065,9 @@ document.addEventListener('submit',e=>{
 $('#restoreIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const m=importData(await f.text());const el=$('#bmsg');if(el)el.textContent=m});
 ['#photo','#cam'].forEach(s=>$(s).addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f){if(!ctx.meal)ctx.meal=defMeal();handlePhoto(f)}}));
 
+const PALS=[['forest','Forest'],['midnight','Midnight'],['charcoal','Charcoal'],['plum','Plum']];
+const PALC={forest:['#1d4a37','#f3ead2','#ff7a62','#f2bd55','#7fb2f5'],midnight:['#1c2447','#ffffff','#ff6f91','#ffd166','#5fe0c9'],charcoal:['#24272e','#f4f1ea','#ff6b81','#f7c948','#6fb7ff'],plum:['#3b2149','#ffe8f3','#ff8fa3','#ffd479','#a5b4ff']};
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.pal[data-pal]');if(!b)return;const k=b.dataset.pal;document.documentElement.dataset.pal=k;try{localStorage.setItem('fuel-pal',k)}catch(x){}document.querySelectorAll('.pal').forEach(x=>x.classList.toggle('on',x===b))});
 /* ---------- mouse: drag the top slides like a swipe, or click the dots ---------- */
 {let M=null;const go=(sl,i)=>{i=Math.max(0,Math.min(sl.children.length-1,i));sl.scrollTo({left:i*sl.clientWidth,behavior:'smooth'})};
 document.addEventListener('mousedown',e=>{const sl=e.target.closest&&e.target.closest('#slides');if(!sl||e.button!==0||e.target.closest('input,select,textarea'))return;
@@ -1069,7 +1080,7 @@ document.addEventListener('click',e=>{const d=e.target.closest&&e.target.closest
 S.local=true;S.ready=true;loadLocal();render();syncNow();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 // Updates: check for a new version whenever the app is opened or brought back, and reload once it's ready.
-const APPV='36';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
+const APPV='37';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const had=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
