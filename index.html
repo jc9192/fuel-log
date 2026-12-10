@@ -46,6 +46,8 @@ h1{font-size:28px;line-height:1.1}h2{font-size:20px}
 .nr{display:grid;grid-template-columns:1fr auto;align-items:baseline;padding:3px 0}.nr b{font-weight:600;white-space:nowrap}.nr small{opacity:.7;font-weight:400}
 .nt{grid-column:1/-1;height:4px;border-radius:2px;background:rgba(255,255,255,.16);margin-top:3px;overflow:hidden}.nt i{display:block;height:100%;border-radius:2px}
 .nnote{grid-column:1/-1;font-size:12px;opacity:.75;margin:8px 0 0}
+.netbox{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}.netbox div{background:rgba(255,255,255,.08);border-radius:10px;padding:6px 8px}
+.netbox small{display:block;font-size:11px;opacity:.75}.netbox b{font-family:Outfit,Inter,sans-serif;font-size:16px;font-weight:600}
 .exkey{font-size:12px;opacity:.85;margin-top:8px}.exkey i{display:inline-block;width:10px;height:10px;border-radius:3px;background:#8fd3ff;opacity:.8;margin-right:6px;vertical-align:-1px}
 .hero{background:var(--field);color:var(--fieldInk);border-radius:22px;padding:20px;display:grid;grid-template-columns:150px minmax(0,1fr);gap:20px;align-items:center}
 .ring{position:relative;width:150px;height:150px}.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
@@ -311,9 +313,10 @@ function rToday(){
   const exk=exTotal(d),base=g.cal-exk,exA=g.cal?C*exk/g.cal:0;
   let h=`<div class="slides" id="slides"><section class="hero"><div class="ring"><svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="64" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="14"/>
   ${exk?`<circle cx="75" cy="75" r="64" fill="none" stroke="#8fd3ff" stroke-opacity=".55" stroke-width="14" stroke-dasharray="${exA} ${C}" stroke-dashoffset="${-C*base/g.cal}"/>`:''}
-  <circle cx="75" cy="75" r="64" fill="none" stroke="${left<0?'#ff8a73':'#c6f06b'}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-pc)}" style="transition:stroke-dashoffset .5s"/></svg>
-  <div class="in"><span class="big num">${fmt(Math.abs(left))}</span><span class="lab">${left<0?'kcal over':'kcal left'}</span><span class="lab">${fmt(t.cal)} eaten</span>${exTotal(d)?`<span class="lab">+${fmt(exTotal(d))} exercise</span>`:''}</div></div>
-  <div class="bars">${bar('protein','#ff7a62')}${bar('carbs','#f2bd55')}${bar('fat','#7fb2f5')}${exk?`<div class="exkey"><i></i>Blue part of the ring = ${fmt(exk)} kcal earned from exercise (goal ${fmt(base)} + ${fmt(exk)})</div>`:''}</div></section>${nutrPanel(d,t)}</div>
+  <circle cx="75" cy="75" r="64" fill="none" stroke="${t.cal>g.cal?'#ff8a73':'#c6f06b'}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-pc)}" style="transition:stroke-dashoffset .5s"/></svg>
+  <div class="in"><span class="big num">${fmt(Math.abs(base-t.cal))}</span><span class="lab">${base-t.cal<0?'kcal over':'kcal left'}</span><span class="lab">${fmt(t.cal)} of ${fmt(base)} eaten</span></div></div>
+  <div class="bars">${bar('protein','#ff7a62')}${bar('carbs','#f2bd55')}${bar('fat','#7fb2f5')}<div class="netbox"><div><small>Eaten</small><b>${fmt(t.cal)}</b></div><div><small>Exercise</small><b>${exk?'−'+fmt(exk):'0'}</b></div><div><small>Net</small><b>${fmt(t.cal-exk)}</b></div><div><small>Net left</small><b>${fmt(left)}</b></div></div>
+  ${exk?`<div class="exkey"><i></i>Blue on the ring = ${fmt(exk)} kcal earned from exercise</div>`:''}</div></section>${nutrPanel(d,t)}</div>
   <div class="dots"><i class="on"></i><i></i></div>
   <div class="minis">${S.weights[d]?`<span class="chip">${esc(S.weights[d])} lb</span>`:`<button class="chip" data-act="wlog">Log weight</button>`}</div>
   <div class="minis">${mini('satfat')}${mini('fiber')}${mini('sugar')}${mini('sodium')}</div>`;
