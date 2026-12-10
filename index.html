@@ -167,7 +167,7 @@ td:first-child,th:first-child{text-align:left}th{font-weight:500;color:var(--mut
 <input type="file" id="photo" accept="image/*" hidden>
 <input type="file" id="restoreIn" accept="application/json,.json" hidden>
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
-<script>try{document.documentElement.dataset.pal=localStorage.getItem('fuel-pal')||'forest'}catch(e){}</script>
+<script>try{document.documentElement.dataset.pal=localStorage.getItem('fuel-pal')||'midnight'}catch(e){}</script>
 <script src="zxing.min.js"></script>
 <script>
 {
@@ -525,7 +525,7 @@ function rGoals(){
   $('#main').innerHTML=`<form class="card" id="gform"><div class="grid2">${N.map(k=>`<label class="f">${LBL[k]} (${U[k]})<input inputmode="decimal" name="${k}" value="${esc(g[k])}"></label>`).join('')}</div>
   <h2 style="margin-top:18px">Weight</h2><div class="grid2" style="margin-top:8px"><label class="f">Starting weight (lb)<input inputmode="decimal" name="startW" value="${esc(g.startW||'')}"></label><label class="f">Goal weight (lb)<input inputmode="decimal" name="goalW" value="${esc(g.goalW||'')}"></label></div>
   <p class="note" id="split"></p><div class="btns"><button class="btn">Save goals</button></div><p class="note" id="gsaved"></p></form>
-  <div class="card"><h2>Colors</h2><div class="pals">${PALS.map(([k,l])=>`<button type="button" class="pal ${(document.documentElement.dataset.pal||'forest')===k?'on':''}" data-pal="${k}" aria-label="${l}"><span class="sw4" style="--a:${PALC[k][0]};--b:${PALC[k][1]};--c2:${PALC[k][2]};--d:${PALC[k][3]};--e:${PALC[k][4]}"><i></i><i></i><i></i><i></i></span>${l}</button>`).join('')}</div></div>
+  <div class="card"><h2>Colors</h2><div class="pals">${PALS.map(([k,l])=>`<button type="button" class="pal ${(document.documentElement.dataset.pal||'midnight')===k?'on':''}" data-pal="${k}" aria-label="${l}"><span class="sw4" style="--a:${PALC[k][0]};--b:${PALC[k][1]};--c2:${PALC[k][2]};--d:${PALC[k][3]};--e:${PALC[k][4]}"><i></i><i></i><i></i><i></i></span>${l}</button>`).join('')}</div></div>
   <form class="card" id="keyForm"><h2>Food databases</h2><p class="note">Scans and searches check your own foods first, then Open Food Facts and the USDA database. USDA works with a shared key that runs out quickly. A free personal key from <a href="https://fdc.nal.usda.gov/api-key-signup" target="_blank" rel="noopener">fdc.nal.usda.gov</a> removes the limit.</p><label class="f" style="margin-top:10px">USDA API key<input id="usdaKey" autocomplete="off" value="${esc(usdaKey()==='DEMO_KEY'?'':usdaKey())}" placeholder="Using the shared key"></label><div class="btns"><button class="btn alt">Save key</button></div><p class="note" id="kmsg"></p></form>
   <form class="card" id="syncForm"><h2>Sync phone and laptop</h2><p class="note">Keeps every device you use in step through a secret gist (a hidden file) on your GitHub account. Use the same token on each device.</p>
   <p class="note"><a href="https://github.com/settings/tokens/new?scopes=gist&description=Fuel%20Log%20sync" target="_blank" rel="noopener">Make a token on GitHub</a>, with only the "gist" box ticked, then paste it here.</p>
@@ -1080,7 +1080,7 @@ document.addEventListener('click',e=>{const d=e.target.closest&&e.target.closest
 S.local=true;S.ready=true;loadLocal();render();syncNow();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 // Updates: check for a new version whenever the app is opened or brought back, and reload once it's ready.
-const APPV='37';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
+const APPV='38';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const had=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
