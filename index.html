@@ -66,6 +66,9 @@ h1{font-size:28px;line-height:1.1}h2{font-size:20px}
 .mh h3{font-size:17px}.mh .k{color:var(--mute);font-size:14px;margin-left:auto;white-space:nowrap}
 .add{border:0;background:var(--track);border-radius:12px;min-width:44px;height:44px;font-size:22px;cursor:pointer;color:var(--ink)}
 .item{display:flex;gap:10px;align-items:center;padding:10px 16px;border-top:1px solid var(--line);cursor:pointer;width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left}
+.sw .item{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.drag-ghost{position:fixed;left:16px;right:16px;z-index:30;pointer-events:none;background:var(--card);border-radius:14px;box-shadow:0 10px 28px rgba(0,0,0,.3);padding:10px 16px;transform:scale(1.03);opacity:.95}
+.meal.drop{outline:2px dashed var(--field);outline-offset:-2px;background:color-mix(in srgb,var(--field) 8%,var(--card))}.sw.lifting{opacity:.35}
 .sw{position:relative;overflow:hidden;border-top:1px solid var(--line)}.sw .item{border-top:0;background:var(--card);position:relative;z-index:1;touch-action:pan-y;transition:transform .2s}
 .sw .bg{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-weight:600;color:#fff;font-size:14px}
 .sw .bg.l{background:#c0392b;justify-content:flex-end}.sw .bg.r{background:#2f6f4e}.sw .bg:not(.l):not(.r){opacity:0}.sw .bg.l span:first-child,.sw .bg.r span:last-child{display:none}
@@ -323,8 +326,8 @@ function rToday(){
   const ext=exTotal(d);
   MEALS.forEach(m=>{
     const es=entries(d).filter(e=>e.meal===m),k=es.reduce((a,e)=>a+num(e.cal),0);
-    h+=`<section class="meal"><div class="mh"><h3>${m}</h3><span class="k">${es.length?fmt(k)+' kcal':''}</span>${es.length>1?`<button class="chip" data-mrec="${m}" style="flex:none">Save as recipe</button>`:''}<button class="add" data-add="${m}" aria-label="Add to ${m}">+</button></div>
-    ${es.length?es.map(e=>`<div class="sw"><div class="bg"><span>✎ Edit</span><span>Delete 🗑</span></div><button class="item" data-entry="${esc(e.id)}"><span class="t"><b>${esc(e.name)}</b><small>${esc(qtyText(e.qty,e.serving,e))} · P ${R(e.protein)} · C ${R(e.carbs)} · F ${R(e.fat)}</small></span><span class="kc">${fmt(e.cal)}</span></button></div>`).join(''):`<div class="empty">Nothing logged yet.</div>`}</section>`;
+    h+=`<section class="meal" data-meal="${m}"><div class="mh"><h3>${m}</h3><span class="k">${es.length?fmt(k)+' kcal':''}</span>${es.length>1?`<button class="chip" data-mrec="${m}" style="flex:none">Save as recipe</button>`:''}<button class="add" data-add="${m}" aria-label="Add to ${m}">+</button></div>
+    ${es.length?es.map(e=>`<div class="sw"><div class="bg"><span>✎ Edit</span><span>Delete 🗑</span></div><button class="item" draggable="true" data-entry="${esc(e.id)}"><span class="t"><b>${esc(e.name)}</b><small>${esc(qtyText(e.qty,e.serving,e))} · P ${R(e.protein)} · C ${R(e.carbs)} · F ${R(e.fat)}</small></span><span class="kc">${fmt(e.cal)}</span></button></div>`).join(''):`<div class="empty">Nothing logged yet.</div>`}</section>`;
   });
   const xs=exOf(d);
   h+=`<section class="meal"><div class="mh"><h3>Exercise</h3><span class="k">${xs.length?'−'+fmt(ext)+' kcal':''}</span><button class="add" data-act="exAdd" aria-label="Add exercise">+</button></div>
@@ -921,14 +924,33 @@ function toast(msg,undo){document.querySelectorAll('.toast').forEach(t=>t.remove
   if(undo)t.querySelector('button').onclick=()=>{undo();t.remove()};document.body.appendChild(t);setTimeout(()=>t.remove(),5000)}
 function delEntryNow(id){const d=S.date,es=entries(d),i=es.findIndex(x=>x.id===id);if(i<0)return;const en=es[i];
   setDay(d,es.filter(x=>x.id!==id));toast(`Removed ${en.name}`,()=>{const cur=entries(d);cur.splice(Math.min(i,cur.length),0,en);setDay(d,[...cur])})}
-document.addEventListener('touchstart',e=>{const b=e.target.closest('.sw .item');if(!b||e.touches.length>1)return;SWP={b,x:e.touches[0].clientX,y:e.touches[0].clientY,dx:0,on:false}},{passive:true});
-document.addEventListener('touchmove',e=>{if(!SWP)return;const t=e.touches[0],dx=t.clientX-SWP.x,dy=t.clientY-SWP.y;
+/* long-press an entry, then drag it onto another meal */
+let DRG=null;
+function moveEntry(id,meal){const d=S.date,es=entries(d),en=es.find(x=>x.id===id);if(!en||en.meal===meal)return;const from=en.meal;
+  setDay(d,es.map(x=>x.id===id?{...x,meal}:x));toast(`Moved ${en.name} to ${meal}`,()=>setDay(d,entries(d).map(x=>x.id===id?{...x,meal:from}:x)))}
+function dropTarget(x,y){const el=document.elementFromPoint(x,y);return el&&el.closest('section.meal[data-meal]')}
+function dragMove(x,y){if(!DRG)return;DRG.g.style.top=(y-DRG.oy)+'px';document.querySelectorAll('.meal.drop').forEach(e=>e.classList.remove('drop'));const t=dropTarget(x,y);if(t&&t.dataset.meal!==DRG.from)t.classList.add('drop');
+  const H=innerHeight;DRG.vy=y<70?-6:y>H-90?6:0;DRG.lx=x;DRG.ly=y}
+function dragEnd(x,y){if(!DRG)return;const t=dropTarget(x,y),{id,g,w,from}=DRG;clearInterval(DRG.iv);g.remove();w.classList.remove('lifting');document.querySelectorAll('.meal.drop').forEach(e=>e.classList.remove('drop'));DRG=null;swiped=Date.now();
+  if(t&&t.dataset.meal!==from)moveEntry(id,t.dataset.meal)}
+function dragStart(b,x,y){const w=b.closest('.sw'),r=b.getBoundingClientRect(),g=document.createElement('div');g.className='drag-ghost';g.innerHTML=b.innerHTML;g.style.top=r.top+'px';document.body.appendChild(g);
+  w.classList.add('lifting');DRG={id:b.dataset.entry,from:b.closest('section.meal').dataset.meal,g,w,oy:y-r.top,vy:0,lx:x,ly:y};DRG.iv=setInterval(()=>{if(DRG&&DRG.vy){scrollBy(0,DRG.vy);dragMove(DRG.lx,DRG.ly)}},16);if(navigator.vibrate)navigator.vibrate(15)}
+document.addEventListener('touchstart',e=>{const b=e.target.closest('.sw .item');if(!b||e.touches.length>1)return;const t0=e.touches[0];SWP={b,x:t0.clientX,y:t0.clientY,dx:0,on:false};
+  if(b.dataset.entry){clearTimeout(window.lpT);window.lpT=setTimeout(()=>{if(SWP&&!SWP.on&&SWP.b===b){const s=SWP;SWP=null;dragStart(b,s.x,s.y)}},450)}},{passive:true});
+document.addEventListener('touchmove',e=>{if(DRG){e.preventDefault();const t=e.touches[0];dragMove(t.clientX,t.clientY)}},{passive:false});
+document.addEventListener('touchend',e=>{clearTimeout(window.lpT);if(DRG){const t=e.changedTouches[0];dragEnd(t.clientX,t.clientY)}});
+document.addEventListener('touchcancel',()=>{clearTimeout(window.lpT);if(DRG)dragEnd(-1,-1)});
+document.addEventListener('touchmove',e=>{if(!SWP)return;const t=e.touches[0],dx=t.clientX-SWP.x,dy=t.clientY-SWP.y;if(Math.abs(dx)>8||Math.abs(dy)>8)clearTimeout(window.lpT);
   if(!SWP.on){if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){SWP=null;return}if(Math.abs(dx)>10)SWP.on=true;else return}
   e.preventDefault();SWP.dx=dx;SWP.b.style.transition='none';SWP.b.style.transform=`translateX(${dx}px)`;const bg=SWP.b.previousElementSibling;bg.className='bg'+(dx<0?' l':' r')},{passive:false});
 document.addEventListener('touchend',()=>{if(!SWP)return;const{b,dx,on}=SWP;SWP=null;if(!on)return;swiped=Date.now();b.style.transition='';const w=b.offsetWidth,th=Math.min(110,w*.3);
   if(dx<-th){b.style.transform=`translateX(${-w}px)`;setTimeout(()=>b.dataset.ex?delExNow(b.dataset.ex):delEntryNow(b.dataset.entry),180)}
   else{b.style.transform='';if(dx>th)setTimeout(()=>b.click(),150)}});
 document.addEventListener('touchcancel',()=>{if(SWP){SWP.b.style.transition='';SWP.b.style.transform='';SWP=null}});
+document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('.sw .item'))e.preventDefault()});
+document.addEventListener('dragstart',e=>{const b=e.target.closest&&e.target.closest('[data-entry]');if(!b)return;e.dataTransfer.setData('text/plain',b.dataset.entry);e.dataTransfer.effectAllowed='move'});
+document.addEventListener('dragover',e=>{const t=e.target.closest&&e.target.closest('section.meal[data-meal]');if(!t)return;e.preventDefault();document.querySelectorAll('.meal.drop').forEach(x=>x!==t&&x.classList.remove('drop'));t.classList.add('drop')});
+document.addEventListener('drop',e=>{const t=e.target.closest&&e.target.closest('section.meal[data-meal]');document.querySelectorAll('.meal.drop').forEach(x=>x.classList.remove('drop'));if(!t)return;e.preventDefault();moveEntry(e.dataTransfer.getData('text/plain'),t.dataset.meal)});
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
   const b=e.target.closest('button,[data-close]');if(!b)return;
@@ -1030,7 +1052,7 @@ $('#restoreIn').addEventListener('change',async e=>{const f=e.target.files[0];e.
 S.local=true;S.ready=true;loadLocal();render();syncNow();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 // Updates: check for a new version whenever the app is opened or brought back, and reload once it's ready.
-const APPV='28';
+const APPV='29';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const had=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
