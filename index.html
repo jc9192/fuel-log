@@ -358,8 +358,14 @@ const COMMON={banana:[['medium',118],['small',101],['large',136],['cup, sliced',
  blueberry:[['cup',148]],raspberry:[['cup',123]],grape:[['cup',151],['10 grapes',49]],avocado:[['half',68],['whole (Hass)',136],['cup, cubes',150]],
  egg:[['large',50],['medium',44],['extra large',56]],'egg white':[['large',33]],
  'chicken breast':MEAT,'chicken thigh':MEAT,chicken:MEAT,beef:MEAT,steak:MEAT,'ground beef':MEAT,pork:MEAT,'pork belly':MEAT,turkey:MEAT,salmon:MEAT,tuna:MEAT,shrimp:MEAT,cod:MEAT,tilapia:MEAT,fish:MEAT,
- tofu:[['3 oz',85],['½ block',198]],potato:[['medium',213],['small',170]],'sweet potato':[['medium',130],['cup, cubes',133]],broccoli:[['cup, chopped',91]],spinach:[['cup',30]],
- carrot:[['medium',61],['cup, chopped',128]],tomato:[['medium',123],['cup, chopped',180]],cucumber:[['cup, sliced',104],['medium',301]],onion:[['medium',110],['cup, chopped',160]],
+ tofu:[['3 oz',85],['½ block',198]],potato:[['small',170],['medium',213],['large',369]],'sweet potato':[['medium',130],['cup, cubes',133]],broccoli:[['cup, chopped',91]],spinach:[['cup',30]],
+ carrot:[['small',50],['medium',61],['large',72],['cup, chopped',128]],tomato:[['small',91],['medium',123],['large',182],['cup, chopped',180],['cherry tomato',17]],cucumber:[['cup, sliced',104],['medium',301]],onion:[['small',70],['medium',110],['large',150],['cup, chopped',160],['slice',14]],'green onion':[['stalk',15],['cup, chopped',100]],scallion:[['stalk',15]],
+ garlic:[['clove',3],['tbsp, minced',8.5]],ginger:[['tbsp, grated',6],['1-inch piece',11]],'bell pepper':[['small',74],['medium',119],['large',164],['cup, chopped',149]],pepper:[['small',74],['medium',119],['large',164]],
+ jalapeno:[['pepper',14]],zucchini:[['small',118],['medium',196],['large',323],['cup, sliced',113]],squash:[['cup, cubes',140]],mushroom:[['mushroom',18],['cup, sliced',70]],
+ celery:[['stalk',40],['cup, chopped',101]],lemon:[['fruit',58],['tbsp juice',15]],lime:[['fruit',44],['tbsp juice',15]],corn:[['ear, medium',90],['cup',145]],
+ radish:[['cup, sliced',116]],daikon:[['cup, sliced',116],['whole (7 in)',338]],'napa cabbage':[['leaf',15],['cup, shredded',76]],'bok choy':[['head',90],['cup, shredded',70]],
+ eggplant:[['medium',458],['cup, cubes',82]],kale:[['cup, chopped',21]],asparagus:[['spear, medium',16]],cauliflower:[['cup',107]],'green bean':[['cup',100]],pea:[['cup',145]],
+ 'bean sprout':[['cup',104]],cilantro:[['¼ cup',4]],
  lettuce:[['cup, shredded',47]],cabbage:[['cup, shredded',70]],kimchi:[['cup',150],['side dish',40]],
  milk:[['cup',244]],yogurt:[['cup',245],['container',170]],'greek yogurt':[['cup',245],['container',170]],cheese:[['slice',21],['oz',28]],'cottage cheese':[['cup',226],['½ cup',113]],
  'peanut butter':[['tbsp',16],['2 tbsp',32]],almond:[['oz (about 23)',28]],peanut:[['oz',28]],walnut:[['oz',28]],cashew:[['oz',28]],butter:[['tbsp',14]],'olive oil':[['tbsp',14]],oil:[['tbsp',14]],
@@ -544,15 +550,16 @@ function openLog(food,entry,ing){
   ctx.food=food;ctx.entry=entry||null;
   const meal=entry?entry.meal:ctx.meal||defMeal(),w=servW(food),wu=servU(food);
   const per100=/^100\s*(g|ml)$/i.test(String(food.serving||'').trim());
-  const P=ctx.ports=w?(ports(food).length?ports(food).slice():per100?commonPorts(food):[]):[];
+  const P=ctx.ports=w?(()=>{const a=ports(food).slice();if(per100){const have=new Set(a.map(p=>p.l.toLowerCase().replace(/^1\s+/,'')));commonPorts(food).forEach(p=>{if(!have.has(p.l.toLowerCase()))a.push(p)})}
+    a.sort((x,y)=>{const r=l=>/\bsmall\b/i.test(l)?0:/\bmedium\b/i.test(l)?1:/\blarge\b/i.test(l)?2:3;return r(x.l)-r(y.l)});const mi=a.findIndex(p=>/\bmedium\b/i.test(p.l));if(mi>0)a.unshift(a.splice(mi,1)[0]);return a.slice(0,10)})():[];
   if(entry&&entry.pg&&w&&!P.some(p=>pLabel(p)===entry.unit))P.push({l:entry.unit,g:entry.pg});
   let unit='serv',amt=1;
   if(entry){const pi=entry.pg?P.findIndex(p=>pLabel(p)===entry.unit):-1;if(pi>=0){unit='p'+pi;amt=entry.amt}else if(entry.unit&&w&&!entry.pg){unit=entry.unit;amt=entry.amt}else amt=entry.qty}
   else if(P.length)unit='p0';
   const units=P.map((p,i)=>['p'+i,pLabel(p)]).concat([['serv',per100?'× '+food.serving:'servings']]).concat(w?[[wu,wu==='ml'?'ml':'grams'],...(wu==='g'?[['oz','ounces']]:[['floz','fl oz']])]:[]);
   openSheet(ing?'Ingredient amount':entry?'Edit entry':'Log food',`<h3 style="font-size:18px">${esc(food.name)}</h3><p class="note">${esc(food.brand||'')}${food.brand?' · ':''}per ${esc(food.serving||'serving')}</p>
-  <div class="card" style="margin-top:12px"><label class="f">How much did you have?</label><div class="step" style="margin-top:6px;flex-wrap:wrap"><button class="add" data-q="-1" aria-label="Less">−</button><input id="qty" inputmode="decimal" value="${amt}" aria-label="Amount" style="flex:1 1 0;min-width:0;width:auto"><button class="add" data-q="1" aria-label="More">+</button><select id="unit" aria-label="Unit" style="${P.length?'flex:1 0 100%;width:100%':'width:auto;flex:none'}">${units.map(([v,l])=>`<option value="${v}" ${v===unit?'selected':''}>${l}</option>`).join('')}</select></div>
-  <p class="note" id="tot" style="margin:8px 0 0;font-weight:600"></p><div class="minis" style="margin:10px 0 0">${[['½',.5],['1',1],['1½',1.5],['2',2],['3',3]].map(([l,v])=>`<button class="chip" type="button" data-serv="${v}">${l}${P.length?'':' serving'+(v>1?'s':'')}</button>`).join('')}</div>
+  <div class="card" style="margin-top:12px"><label class="f">How much did you have?</label><div class="step" style="margin-top:6px;flex-wrap:wrap"><button class="add" data-q="-1" aria-label="Less">−</button><input id="qty" inputmode="text" value="${amt}" aria-label="Amount" style="flex:1 1 0;min-width:0;width:auto"><button class="add" data-q="1" aria-label="More">+</button><select id="unit" aria-label="Unit" style="${P.length?'flex:1 0 100%;width:100%':'width:auto;flex:none'}">${units.map(([v,l])=>`<option value="${v}" ${v===unit?'selected':''}>${l}</option>`).join('')}</select></div>
+  <p class="note" id="tot" style="margin:8px 0 0;font-weight:600"></p><div class="minis" style="margin:10px 0 0">${[['¼',.25],['⅓',.333],['½',.5],['1',1],['1½',1.5],['2',2],['3',3]].map(([l,v])=>`<button class="chip" type="button" data-serv="${v}">${l}${P.length?'':' serving'+(v>1?'s':'')}</button>`).join('')}</div>
   ${w?(P.length||per100?'':`<p class="note" id="wnote">1 serving = ${esc(food.serving||'')}${num(food.servingG)?` (${num(food.servingG)} g)`:''}</p>`):`<label class="f" style="margin-top:12px">Know the weight? 1 serving = ? grams<input id="sw" inputmode="decimal" placeholder="optional, e.g. 150"></label>`}
   ${ing?'':`<label class="f" style="margin-top:12px">Meal<select id="meal">${MEALS.map(m=>`<option ${m===meal?'selected':''}>${m}</option>`).join('')}</select></label>`}
   ${entry||ing?'':`<label class="f" style="margin-top:12px">Day<input type="date" id="ldate" value="${S.date}" max="${today()}" min="${MINDATE}"></label>`}
@@ -564,7 +571,10 @@ function openLog(food,entry,ing){
 }
 const unitPort=u=>/^p\d+$/.test(u||'')&&ctx.ports?ctx.ports[+u.slice(1)]:null;
 const unitSave=u=>{const p=unitPort(u);return p?[pLabel(p),p.g]:[u,0]};
-function curQty(){const a=num($('#qty').value),u=$('#unit').value,f=ctx.food,w=servW(f)||num($('#sw')&&$('#sw').value);if(u==='serv')return a;if(!w)return 0;const p=unitPort(u);if(p)return a*p.g/w;return u==='oz'?a*28.3495/w:u==='floz'?a*29.5735/w:a/w}
+// amount box accepts 0.25, 1/4, ¼ or 1 1/2
+function qtyV(){let v=String($('#qty')&&$('#qty').value||'').trim().replace(/¼/g,' 1/4').replace(/½/g,' 1/2').replace(/¾/g,' 3/4').replace(/⅓/g,' 1/3').replace(/⅔/g,' 2/3').trim();
+  const m=v.match(/^(\d+(?:\.\d+)?)?\s*(?:(\d+)\s*\/\s*(\d+))?$/);if(m&&(m[1]||m[2]))return(m[1]?parseFloat(m[1]):0)+(m[2]?+m[2]/(+m[3]||1):0);return num(v)}
+function curQty(){const a=qtyV(),u=$('#unit').value,f=ctx.food,w=servW(f)||num($('#sw')&&$('#sw').value);if(u==='serv')return a;if(!w)return 0;const p=unitPort(u);if(p)return a*p.g/w;return u==='oz'?a*28.3495/w:u==='floz'?a*29.5735/w:a/w}
 const r1x=n=>Math.round(n*1000)/1000;
 function applySW(){const s=$('#sw');const v=s&&num(s.value);if(!v)return;ctx.food={...ctx.food,servingG:v};if(ctx.food.id&&S.foods.some(f=>f.id===ctx.food.id))saveFood({...S.foods.find(f=>f.id===ctx.food.id),servingG:v})}
 function updFacts(){const q=curQty(),f=ctx.food;curQty.prev=q;
@@ -712,7 +722,11 @@ async function basicSearch(q,lim=40){
   let ql=q.toLowerCase().replace(/[^a-z0-9% ]+/g,' ');const groups=[];
   Object.keys(SYN).sort((a,b)=>b.length-a.length).forEach(k=>{if(new RegExp('\\b'+k+'\\b').test(ql)){groups.push(SYN[k]);ql=ql.replace(new RegExp('\\b'+k+'\\b','g'),' ')}});
   const ws=ql.split(/\s+/).filter(Boolean).map(w=>{const s=SING(w);return s.length>2?s:w});if(!ws.length&&!groups.length)return[];
-  const hits=all.filter(o=>ws.every(w=>o.k.includes(' '+w))&&groups.every(g=>g.some(t=>o.k.includes(' '+t))));
+  const find=ws=>all.filter(o=>ws.every(w=>o.k.includes(' '+w))&&groups.every(g=>g.some(t=>o.k.includes(' '+t))));
+  let hits=find(ws);
+  // "yellow onion", "fresh spinach": if colour/size words leave too few matches, drop them and try again
+  if(hits.length<3){const DESC=/^(yellow|white|red|purple|green|sweet|fresh|organic|large|small|medium|whole|chopped|diced|sliced|minced|baby|ripe)$/;const core=ws.filter(w=>!DESC.test(w));
+    if(core.length&&core.length<ws.length){const more=find(core).filter(o=>!hits.includes(o));hits=[...hits,...more]}}
   return hits.slice(0,400).map(({x})=>{const[n,src,cal,p,c,f,sf,fi,su,na,ps,mv]=x;const mi=mv?Object.fromEntries(BASIC_MK.map((k,i)=>[k,mv[i]]).filter(([,v])=>v!=null)):undefined;
     return{name:n,brand:'',serving:'100 g',source:'USDA',dt:src==='F'?'Survey (FNDDS)':'SR Legacy',cal,protein:p,carbs:c,fat:f,satfat:sf,fiber:fi,sugar:su,sodium:na,
       portions:(ps||[]).map(([l,g])=>({l,g})),mi}}).sort((a,b)=>rankScore(b,q)-rankScore(a,q)).slice(0,lim);
@@ -786,7 +800,7 @@ async function runIngSearch(q){
 function pickIng(food){ctx.ingFood=food;openLog(food,null,true)}
 function addIngFromLog(){
   applySW();const q=r1x(curQty());if(!q)return;const f=ctx.food,u=$('#unit').value;
-  const i={name:f.name+(f.brand?' · '+f.brand:''),serving:f.serving||'',qty:q,foodId:f.id||'',base:{}};N.forEach(k=>i.base[k]=num(f[k]));if(f.mi)i.base.mi=f.mi;if(u!=='serv'){const[uu,pg]=unitSave(u);i.amt=num($('#qty').value);i.unit=uu;if(pg)i.pg=pg}
+  const i={name:f.name+(f.brand?' · '+f.brand:''),serving:f.serving||'',qty:q,foodId:f.id||'',base:{}};N.forEach(k=>i.base[k]=num(f[k]));if(f.mi)i.base.mi=f.mi;if(u!=='serv'){const[uu,pg]=unitSave(u);i.amt=qtyV();i.unit=uu;if(pg)i.pg=pg}
   RD.ings.push(i);openRecipe();
 }
 function mealToRecipe(m){const es=entries(S.date).filter(e=>e.meal===m);newRecipe(es.map(e=>({name:e.name,serving:e.serving,qty:e.qty,amt:e.amt,unit:e.unit,pg:e.pg,foodId:e.foodId,base:e.base||Object.fromEntries(N.map(k=>[k,num(e[k])/(num(e.qty)||1)]))})),'My usual '+m.toLowerCase())}
@@ -924,7 +938,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.chain)return openChain(b.dataset.chain);
   if(b.dataset.ritem){const ch=ctx.chain,it=ch&&ch.items[+b.dataset.ritem];if(it)openLog(restFood(ch,it));return}
   if(b.dataset.pick){const f=S.foods.find(x=>x.id===b.dataset.pick);if(f)openLog(f);return}
-  if(b.dataset.q){const i=$('#qty'),u=$('#unit').value,st=u==='serv'?.25:/^p\d/.test(u)?.5:u==='oz'||u==='floz'?.5:10;i.value=Math.round(Math.max(st,num(i.value)+parseFloat(b.dataset.q)*st)*100)/100;updFacts();return}
+  if(b.dataset.q){const i=$('#qty'),u=$('#unit').value,st=u==='serv'?.25:/^p\d/.test(u)?.5:u==='oz'||u==='floz'?.5:10;i.value=Math.round(Math.max(st,qtyV()+parseFloat(b.dataset.q)*st)*100)/100;updFacts();return}
   if(b.dataset.serv){const un=$('#unit');if(!unitPort(un.value))un.value=ctx.ports&&ctx.ports.length?'p0':'serv';$('#qty').value=b.dataset.serv;updFacts();return}
   const a=b.dataset.act;if(!a)return;
   if(a==='scanLive')return openScanner();
@@ -945,8 +959,8 @@ document.addEventListener('click',e=>{
   if(a==='restoreFile')return $('#restoreIn').click();
   if(a==='restorePaste'){$('#bmsg').textContent=importData($('#pasteIn').value);return}
   if(a==='manual')return openFoodForm(null,{log:true});
-  if(a==='doLog'){applySW();const q=r1x(curQty());if(!q)return;const d=$('#ldate').value||S.date;const[uu,pg]=unitSave($('#unit').value);logFood(ctx.food,q,$('#meal').value,d,num($('#qty').value),uu,pg);S.date=d;S.tab='today';closeSheet();return render()}
-  if(a==='saveEntry'){applySW();const q=r1x(curQty());if(!q)return;const en=ctx.entry,f=ctx.food,[un,pg]=unitSave($('#unit').value),am=num($('#qty').value);
+  if(a==='doLog'){applySW();const q=r1x(curQty());if(!q)return;const d=$('#ldate').value||S.date;const[uu,pg]=unitSave($('#unit').value);logFood(ctx.food,q,$('#meal').value,d,qtyV(),uu,pg);S.date=d;S.tab='today';closeSheet();return render()}
+  if(a==='saveEntry'){applySW();const q=r1x(curQty());if(!q)return;const en=ctx.entry,f=ctx.food,[un,pg]=unitSave($('#unit').value),am=qtyV();
     setDay(S.date,entries(S.date).map(x=>{if(x.id!==en.id)return x;const y={...x,qty:q,meal:$('#meal').value};delete y.amt;delete y.unit;delete y.pg;if(un!=='serv'){y.amt=am;y.unit=un;if(pg)y.pg=pg}N.forEach(k=>y[k]=r1(num((x.base||f)[k])*q));const bm=(x.base&&x.base.mi)||f.mi;if(bm)y.mi=scaleMi(bm,q);return y}));return closeSheet()}
   if(a==='delEntry'){closeSheet();return delEntryNow(ctx.entry.id)}
   if(a==='editFood'){const f=S.foods.find(f=>f.id===ctx.food.id);return f&&f.isRecipe?editRecipe(f):openFoodForm(f,{})}
@@ -1002,7 +1016,7 @@ $('#restoreIn').addEventListener('change',async e=>{const f=e.target.files[0];e.
 S.local=true;S.ready=true;loadLocal();render();syncNow();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 // Updates: check for a new version whenever the app is opened or brought back, and reload once it's ready.
-const APPV='25';
+const APPV='26';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const had=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{

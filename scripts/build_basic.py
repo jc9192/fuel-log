@@ -96,8 +96,15 @@ def main():
         print(kind, len(foods), 'foods', flush=True)
         for f in foods:
             r = row(f, src)
-            if r and r[0].lower() not in rows:
-                rows[r[0].lower()] = r
+            if not r:
+                continue
+            k = r[0].lower()
+            if k not in rows:
+                rows[k] = r
+            else:  # same name in both sources: keep the first, add the other's portions (e.g. small / medium / large)
+                have = {p[0].lower() for p in rows[k][10]}
+                rows[k][10] = (rows[k][10] + [p for p in r[10] if p[0].lower() not in have])[:10]
+                rows[k][10].sort(key=lambda p: (0 if re.search(r'\b(small|medium|large)\b', p[0], re.I) else 1, p[1]))
     out = sorted(rows.values(), key=lambda r: r[0].lower())
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, 'foods.json'), 'w') as fh:
