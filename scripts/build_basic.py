@@ -1,0 +1,95 @@
+"""Build basic/foods.json for Fuel Log: everyday foods (raw, cooked, grilled, skin on/off...) from USDA FoodData Central.
+
+Sources (public domain bulk downloads, no key needed):
+  SR Legacy foods            -> generic ingredients, raw and cooked
+  Survey foods (FNDDS)       -> foods as people eat them ("Chicken breast, grilled, skin not eaten")
+Each row: [name, src, kcal, protein, carbs, fat, satfat, fiber, sugar, sodium_mg, [[portion, grams], ...]] per 100 g.
+"""
+import io, json, os, re, sys, urllib.request, zipfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, 'basic')
+UA = {'User-Agent': 'Mozilla/5.0 (FuelLog data builder)'}
+PAGE = 'https://fdc.nal.usda.gov/download-datasets'
+BASE = 'https://fdc.nal.usda.gov/fdc-datasets/'
+
+
+def get(url):
+    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=600) as r:
+        return r.read()
+
+
+def find_zip(html, kind):
+    names = sorted(set(re.findall(r'FoodData_Central_' + kind + r'_food_json_[\d-]+\.zip', html)))
+    if not names:
+        raise RuntimeError('no download link for ' + kind)
+    return names[-1]
+
+
+def load(kind):
+    html = get(PAGE).decode('utf-8', 'replace')
+    name = find_zip(html, kind)
+    print('downloading', name, flush=True)
+    z = zipfile.ZipFile(io.BytesIO(get(BASE + name)))
+    data = json.loads(z.read(z.namelist()[0]))
+    return next(v for v in data.values() if isinstance(v, list))
+
+
+NUM = {'208': 2, '203': 3, '205': 4, '204': 5, '606': 6, '291': 7, '269': 8, '307': 9}
+SKIP = re.compile(r'^(Babyfood|Infant formula|Baby food)|, NFS$|Formulated bar, |, industrial|, commercial cake mix|USDA Commodity', re.I)
+
+
+def r1(x):
+    return round(x, 1)
+
+
+def row(f, src):
+    name = (f.get('description') or '').strip()
+    if not name or SKIP.search(name):
+        return None
+    v = [0.0] * 10
+    have = False
+    for n in f.get('foodNutrients', []):
+        num = str((n.get('nutrient') or {}).get('number', ''))
+        if num == '957' or num == '958':
+            num = '208' if v[2] == 0 else 'x'
+        if num == '268' and v[2] == 0:
+            v[2] = (n.get('amount') or 0) / 4.184; have = True; continue
+        if num in NUM and n.get('amount') is not None:
+            v[NUM[num]] = n['amount']; have = True
+    if not have or v[2] <= 0 and v[3] <= 0:
+        return None
+    ports, seen = [], set()
+    for p in f.get('foodPortions', []):
+        g = p.get('gramWeight') or 0
+        desc = (p.get('portionDescription') or '').strip()
+        if not desc or desc.lower().startswith('quantity not specified'):
+            mu = ((p.get('measureUnit') or {}).get('name') or '')
+            mu = '' if mu.lower() == 'undetermined' else mu
+            amt = p.get('amount') or 1
+            desc = ' '.join(x for x in [('' if amt == 1 else str(r1(amt))), mu, p.get('modifier') or ''] if x).strip()
+        desc = re.sub(r'^1\s+(?=\D)', '', desc)
+        if not desc or g <= 0 or desc.lower() in seen or 'quantity not specified' in desc.lower() or desc.lower() == 'guideline amount per fl oz of beverage':
+            continue
+        seen.add(desc.lower()); ports.append([desc[:40], r1(g)])
+    return [name, src, round(v[2])] + [r1(x) for x in v[3:9]] + [round(v[9])] + [ports[:8]]
+
+
+def main():
+    rows = {}
+    for kind, src in (('survey', 'F'), ('sr_legacy', 'S')):
+        foods = load(kind)
+        print(kind, len(foods), 'foods', flush=True)
+        for f in foods:
+            r = row(f, src)
+            if r and r[0].lower() not in rows:
+                rows[r[0].lower()] = r
+    out = sorted(rows.values(), key=lambda r: r[0].lower())
+    os.makedirs(OUT, exist_ok=True)
+    with open(os.path.join(OUT, 'foods.json'), 'w') as fh:
+        json.dump({'source': 'USDA FoodData Central (Survey/FNDDS + SR Legacy), public domain', 'items': out}, fh, ensure_ascii=False, separators=(',', ':'))
+    print('wrote', len(out), 'foods', flush=True)
+
+
+if __name__ == '__main__':
+    sys.exit(main())
