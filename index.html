@@ -54,6 +54,7 @@ h1{font-size:28px;line-height:1.1}h2{font-size:20px}
 .pals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}.pal{border:2px solid var(--line);background:var(--card);border-radius:14px;padding:8px 6px;font-size:13px;font-weight:600;cursor:pointer;display:grid;gap:6px;justify-items:center}.pal.on{border-color:var(--ink)}
 .sw4{width:100%;height:34px;border-radius:9px;background:var(--a);display:flex;align-items:center;justify-content:center;gap:4px}.sw4 i{width:10px;height:10px;border-radius:50%}.sw4 i:nth-child(1){background:var(--b)}.sw4 i:nth-child(2){background:var(--c2)}.sw4 i:nth-child(3){background:var(--d)}.sw4 i:nth-child(4){background:var(--e)}
 .sizes .chip.on{background:var(--field);color:var(--fieldInk);border-color:var(--field)}.sizes .chip small{opacity:.7;font-size:12px}
+.mine{color:var(--field);font-weight:600}@media (prefers-color-scheme:dark){.mine{color:var(--exc)}}
 .eq{display:flex;align-items:flex-start;justify-content:space-between;gap:2px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.14)}
 .bars{container-type:inline-size}.eq div{text-align:center;min-width:0;flex:1 1 auto}.eq b{display:block;font-family:Outfit,Inter,sans-serif;font-size:min(18px,6.2cqw);font-weight:600;line-height:1.1;white-space:nowrap}
 .eq small{display:block;font-size:11px;opacity:.7;margin-top:2px;line-height:1.2}.eq i{font-style:normal;opacity:.55;font-size:min(16px,5cqw);line-height:20px;flex:none}
@@ -543,7 +544,7 @@ function rGoals(){
 }
 
 /* ---------- sheet ---------- */
-function openSheet(title,body){$('#sheet').classList.remove('typing');if(!/^Scan/.test(title))stopScan();$('#sheet').innerHTML=`<div class="sh"><h2>${esc(title)}</h2><button class="x" data-close aria-label="Close">×</button></div>${body}`;$('#shWrap').classList.add('open');document.body.style.overflow='hidden'}
+function openSheet(title,body,back){ctx.back=back||null;$('#sheet').classList.remove('typing');if(!/^Scan/.test(title))stopScan();$('#sheet').innerHTML=`<div class="sh"><h2>${esc(title)}</h2><button class="x" data-close aria-label="${back?'Back':'Close'}">${back?'‹':'×'}</button></div>${body}`;$('#shWrap').classList.add('open');document.body.style.overflow='hidden'}
 // Keep the sheet above the on-screen keyboard (iPhone shrinks the visual viewport, not the layout one).
 function fitSheet(){const vv=window.visualViewport,sh=$('#sheet');if(!vv||!sh)return;const kb=Math.max(0,innerHeight-vv.height-vv.offsetTop);
   sh.style.bottom=kb+'px';sh.style.maxHeight=Math.round((kb?vv.height-8:innerHeight*.9))+'px';if(kb&&document.activeElement&&sh.contains(document.activeElement))window.scrollTo(0,0)}
@@ -555,16 +556,27 @@ function openAdd(meal){
   ctx={meal:meal||defMeal()};
   openSheet('Add to '+ctx.meal,`<form id="aForm"><input id="aq" type="search" enterkeyhint="search" placeholder="Search your foods or all databases" aria-label="Search foods"></form><div class="opts">
   <button class="opt" data-act="scanLive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>Scan barcode</button>
-  <button class="opt" data-act="offSearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>Search all foods</button>
   <button class="opt" data-act="restaurants"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3v8M4 3v5a3 3 0 006 0V3M7 11v10M17 3c-2 0-3 3-3 6s1 4 3 4v8"/></svg>Restaurants</button>
   <button class="opt" data-act="korean"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11h16a8 8 0 01-16 0zM9 7l2-4M14 7l3-4"/></svg>Korean foods</button>
   <button class="opt" data-act="manual"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Enter manually</button></div>
   <div class="list" id="alist"></div><div class="list" id="offRes"></div>`);
   fillAdd();
 }
-function fillAdd(){const q=($('#aq')&&$('#aq').value||'').trim();$('#sheet').classList.toggle('typing',!!q);const fs=sortedFoods(q).slice(0,q?5:40);
-  $('#alist').innerHTML=fs.length?(q?'<h3 style="font-size:15px;margin:16px 4px 4px;color:var(--mute)">My foods</h3>':'')+fs.map(f=>foodRow(f,'data-pick')).join(''):(q?'':`<div class="empty" style="padding:12px 4px">${S.foods.length?'No foods match.':'No saved foods yet. Scan, search, or enter one above.'}</div>`);
-  if(q.length<2){LIVE.tok++;clearTimeout(LIVE.t);$('#offRes').innerHTML=''}else live(()=>runOffSearch(q))}
+// your foods, most used first, for the empty search box
+const freqFoods=(noRecipes)=>S.foods.filter(f=>!noRecipes||!f.isRecipe).slice().sort((a,b)=>(b.uses||0)-(a.uses||0)||(b.lastUsed||0)-(a.lastUsed||0));
+const H3=t=>`<h3 style="font-size:15px;margin:16px 4px 4px;color:var(--mute)">${t}</h3>`;
+// one list: your matching saved foods first (most used first), then database results
+function mergeMine(q,db,noRecipes){
+  const mine=sortedFoods(q).filter(f=>!noRecipes||!f.isRecipe).map(f=>({f,mine:true,s:1000+rankScore(f,q)+Math.min(f.uses||0,20)*4})).sort((a,b)=>b.s-a.s).slice(0,6);
+  const seen=new Set(mine.map(o=>(o.f.name+'|'+(o.f.brand||'')).toLowerCase()));
+  return[...mine,...db.map((f,i)=>({f,i,s:rankScore(f,q)})).filter(o=>!seen.has((o.f.name+'|'+(o.f.brand||'')).toLowerCase()))].sort((a,b)=>b.s-a.s);
+}
+const mineRow=(f,attr)=>`<button class="item" ${attr}="${esc(f.id)}"><span class="t"><b>${esc(f.name)}${f.brand?' · '+esc(f.brand):''}</b><small>${esc(f.serving||'1 serving')} · P ${R(num(f.protein))} · C ${R(num(f.carbs))} · F ${R(num(f.fat))} · <span class="mine">${f.isRecipe?'My recipe':'My food'}${f.uses?' · used '+f.uses+'×':''}</span></small></span><span class="kc">${fmt(num(f.cal))}</span></button>`;
+function fillAdd(){const q=($('#aq')&&$('#aq').value||'').trim();$('#sheet').classList.toggle('typing',!!q);
+  if(!q){const fs=freqFoods().slice(0,40);$('#alist').innerHTML=fs.length?H3('Your frequent foods')+fs.map(f=>mineRow(f,'data-pick')).join(''):`<div class="empty" style="padding:12px 4px">No saved foods yet. Scan, search, or enter one above.</div>`;$('#offRes').innerHTML='';LIVE.tok++;clearTimeout(LIVE.t);return}
+  $('#alist').innerHTML='';
+  if(!$('#offRes').innerHTML||q.length<2){const m=mergeMine(q,[]).slice(0,8);$('#offRes').innerHTML=H3('Best matches')+m.map(o=>mineRow(o.f,'data-pick')).join('')+(q.length>=2?'<div class="spin"></div>':'')}
+  if(q.length>=2)live(()=>runOffSearch(q))}
 
 function openLog(food,entry,ing){
   ctx.food=food;ctx.entry=entry||null;ctx.ingMode=!!ing;
@@ -588,6 +600,7 @@ function openLog(food,entry,ing){
   <div class="btns"><button class="btn" data-act="${ing?'addIng':entry?'saveEntry':'doLog'}">${ing?'Add to recipe':entry?'Save':'Log it'}</button></div>${ing?`<div class="btns"><button class="btn alt" data-act="rback">Back to recipe</button></div>`:''}
   ${entry?`<div class="btns"><button class="btn danger" data-act="delEntry">Remove from log</button></div>`:''}
   ${ing?'':food.id&&S.foods.some(f=>f.id===food.id)?`<div class="btns"><button class="btn alt" data-act="editFood">Edit this food</button></div>`:(!entry&&!food.id?`<div class="btns"><button class="btn alt" data-act="keepFood">Save to my foods</button></div>`:'')}`);
+  if(ing){ctx.back=openIngPicker;const x=$('#sheet .x');if(x){x.textContent='‹';x.setAttribute('aria-label','Back to search')}}
   updFacts();
 }
 const unitPort=u=>/^p\d+$/.test(u||'')&&ctx.ports?ctx.ports[+u.slice(1)]:null;
@@ -837,23 +850,25 @@ function saveRecipe(){
 }
 function openIngPicker(){
   RD._pick=true;
-  openSheet('Add ingredient',`<input id="iq" type="search" placeholder="Search your foods" aria-label="Search your foods"><div class="list" id="ilist"></div>
-  <form id="iForm" class="step" style="margin-top:14px"><input id="iQ" type="search" placeholder="Or search all foods (USDA, Korean, packaged)" aria-label="Search all foods" style="font-size:16px;font-family:Inter"><button class="btn" style="flex:none">Search</button></form><div class="list" id="iRes"></div>
-  <div class="btns"><button class="btn alt" data-act="rback">Back to recipe</button></div>`);fillIng();
+  openSheet('Add ingredient',`<form id="iForm"><input id="iq" type="search" enterkeyhint="search" placeholder="Search your foods or all databases" aria-label="Search foods" value="${esc(ctx.ingQ||'')}"></form><div class="list" id="ilist"></div><div class="list" id="iRes"></div>`,openRecipe);fillIng();
 }
-function fillIng(){const fs=sortedFoods($('#iq')&&$('#iq').value).filter(f=>!f.isRecipe).slice(0,30);$('#ilist').innerHTML=fs.length?fs.map(f=>foodRow(f,'data-ipick')).join(''):'<div class="empty" style="padding:8px 4px">No saved foods match.</div>'}
+function fillIng(){const q=($('#iq')&&$('#iq').value||'').trim();ctx.ingQ=q;
+  if(!q){const fs=freqFoods(true).slice(0,30);$('#ilist').innerHTML=fs.length?H3('Your frequent foods')+fs.map(f=>mineRow(f,'data-ipick')).join(''):'<div class="empty" style="padding:8px 4px">Type to search your foods and every database.</div>';$('#iRes').innerHTML='';LIVE.tok++;clearTimeout(LIVE.t);return}
+  $('#ilist').innerHTML='';
+  if(!$('#iRes').innerHTML||q.length<2){const m=mergeMine(q,[],true).slice(0,8);$('#iRes').innerHTML=H3('Best matches')+m.map(o=>mineRow(o.f,'data-ipick')).join('')+(q.length>=2?'<div class="spin"></div>':'')}
+  if(q.length>=2)live(()=>runIngSearch(q))}
 async function runIngSearch(q){
-  const tok=++LIVE.tok;if(!$('#iRes').innerHTML)$('#iRes').innerHTML='<div class="spin"></div>';
+  const tok=++LIVE.tok;if(!$('#iRes'))return;
   const kw=koWanted(q);const rs=await Promise.allSettled([basicSearch(q,25),kw?koSearch(q,10):Promise.resolve([]),restSearch(q,10),usdaSearch(q),offSearch(q)]);
   if(tok!==LIVE.tok||!$('#iRes'))return;
-  ctx.ingRes=rankAll(dedupe(rs.flatMap(r=>r.status==='fulfilled'?r.value:[])),q).slice(0,30);
-  $('#iRes').innerHTML=ctx.ingRes.length?ctx.ingRes.map((f,i)=>`<button class="item" data-ires="${i}"><span class="t"><b>${esc(f.name)}${f.brand?' · '+esc(f.brand):''}</b><small>${esc(f.serving)} · ${esc(f.source||'')}</small></span><span class="kc">${fmt(f.cal)}</span></button>`).join(''):'<div class="empty" style="padding:8px 4px">Nothing found.</div>';
+  ctx.ingRes=rankAll(dedupe(rs.flatMap(r=>r.status==='fulfilled'?r.value:[])),q).slice(0,30);const merged=mergeMine(q,ctx.ingRes,true).slice(0,40);
+  $('#iRes').innerHTML=H3('Best matches')+(merged.length?merged.map(o=>o.mine?mineRow(o.f,'data-ipick'):`<button class="item" data-ires="${o.i}"><span class="t"><b>${esc(o.f.sizes?o.f.baseName:o.f.name)}${o.f.brand?' · '+esc(o.f.brand):''}</b><small>${esc(o.f.serving)} · ${esc(o.f.rest?'Restaurant':o.f.source||'')}</small></span><span class="kc">${fmt(o.f.cal)}</span></button>`).join(''):'<div class="empty" style="padding:8px 4px">Nothing found.</div>');
 }
 function pickIng(food){ctx.ingFood=food;openLog(food,null,true)}
 function addIngFromLog(){
   applySW();const q=r1x(curQty());if(!q)return;const f=ctx.food,u=$('#unit').value;
   const i={name:f.name+(f.brand?' · '+f.brand:''),serving:f.serving||'',qty:q,foodId:f.id||'',base:{}};N.forEach(k=>i.base[k]=num(f[k]));if(f.mi)i.base.mi=f.mi;if(u!=='serv'){const[uu,pg]=unitSave(u);i.amt=qtyV();i.unit=uu;if(pg)i.pg=pg}
-  RD.ings.push(i);openRecipe();
+  RD.ings.push(i);ctx.ingQ='';openRecipe();
 }
 function mealToRecipe(m){const es=entries(S.date).filter(e=>e.meal===m);newRecipe(es.map(e=>({name:e.name,serving:e.serving,qty:e.qty,amt:e.amt,unit:e.unit,pg:e.pg,foodId:e.foodId,base:e.base||Object.fromEntries(N.map(k=>[k,num(e[k])/(num(e.qty)||1)]))})),'My usual '+m.toLowerCase())}
 async function onCode(code){
@@ -939,10 +954,9 @@ async function runOffSearch(q){
   const ks=k.status==='fulfilled'?k.value:[],bb=bs.status==='fulfilled'?bs.value:[],us=u.status==='fulfilled'?u.value:[],os=o.status==='fulfilled'?o.value:[];const rs2=rr.status==='fulfilled'?rr.value:[];ctx.offRes=rankAll(dedupe([...bb,...ks,...rs2,...us,...os]),q);
   const src=f=>f.rest?'Restaurant':f.source==='USDA'?(f.dt==='Branded'||/\b[A-Z]{3,}\b/.test(f.name)?'USDA brands':'Standard'):f.source==='Korean food database'?'Korean DB':'Open Food Facts';
   const row=(f,i)=>`<button class="item" data-off="${i}"><span class="t"><b>${esc(f.sizes?f.baseName:f.name)}${f.brand?' · '+esc(f.brand):''}</b><small>${f.sizes&&f.sizes.length>1?esc(f.sizes.map(z=>z.v).join(', '))+' · '+esc(f.size)+' shown':esc(f.serving)} · P ${R(f.protein)} · C ${R(f.carbs)} · F ${R(f.fat)} · ${src(f)}</small></span><span class="kc">${fmt(f.cal)}</span></button>`;
-  const mine=inAdd?[]:sortedFoods(q).sort((a,b)=>(b.uses||0)-(a.uses||0)||(b.lastUsed||0)-(a.lastUsed||0)).slice(0,5);
-  const h3=t=>`<h3 style="font-size:15px;margin:16px 4px 4px;color:var(--mute)">${t}</h3>`;
+  const merged=mergeMine(q,ctx.offRes).slice(0,60);
   const warn=[u.status==='rejected'&&!bb.length?(usdaKey()==='DEMO_KEY'?'USDA is busy on the shared key, so whole foods may be missing. Add your own free key under Goals.':'Could not reach USDA.'):'',o.status==='rejected'?'Could not reach Open Food Facts.':'',kw&&k.status==='rejected'?'Could not load the Korean database.':''].filter(Boolean);
-  $('#offRes').innerHTML=(mine.length?h3('My foods')+mine.map(f=>foodRow(f,'data-mine')).join(''):'')+h3('Best matches')+(warn.length?`<div class="empty" style="padding:6px 4px">${warn.join(' ')}</div>`:'')+(ctx.offRes.length?ctx.offRes.slice(0,60).map(row).join(''):'<div class="empty" style="padding:6px 4px">Nothing found.</div>');
+  $('#offRes').innerHTML=H3('Best matches')+(warn.length?`<div class="empty" style="padding:6px 4px">${warn.join(' ')}</div>`:'')+(merged.length?merged.map(o=>o.mine?mineRow(o.f,inAdd?'data-pick':'data-mine'):row(o.f,o.i)).join(''):'<div class="empty" style="padding:6px 4px">Nothing found.</div>');
 }
 /* ---------- backup ---------- */
 function exportData(){
@@ -997,6 +1011,7 @@ document.addEventListener('drop',e=>{const t=e.target.closest&&e.target.closest(
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
   const b=e.target.closest('button,[data-close]');if(!b)return;
+  if(b.hasAttribute('data-close')&&ctx.back){const f=ctx.back;ctx.back=null;return f()}
   if(b.hasAttribute('data-close')||b===$('#scrim'))return closeSheet();
   if(b.dataset.tab){S.tab=b.dataset.tab;if(S.tab==='today')S.date=S.date||today();render();scrollTo(0,0);return}
   if(b.id==='scanTab'){ctx={meal:defMeal()};return openScanner()}
@@ -1079,7 +1094,7 @@ document.addEventListener('submit',e=>{
   if(e.target.id==='codeForm'){e.preventDefault();const c=$('#codeIn').value;stopScan();return onCode(c)}
   if(e.target.id==='wform'){e.preventDefault();saveWeight($('#wIn').value);return}
   if(e.target.id==='wform2'){e.preventDefault();saveWeight($('#wIn2').value,S.date);closeSheet();return}
-  if(e.target.id==='iForm'){e.preventDefault();const q=$('#iQ').value.trim();if(q)runIngSearch(q);return}
+  if(e.target.id==='iForm'){e.preventDefault();const q=$('#iq').value.trim();clearTimeout(LIVE.t);if(q)runIngSearch(q);$('#iq').blur();return}
   if(e.target.id==='rform'){e.preventDefault();return}
   if(e.target.id==='koForm'){e.preventDefault();const q=$('#koQ').value.trim();if(q)runKorean(q);return}
   if(e.target.id==='aForm'){e.preventDefault();const q=$('#aq').value.trim();clearTimeout(LIVE.t);if(q)runOffSearch(q);$('#aq').blur();return}
@@ -1113,7 +1128,7 @@ document.addEventListener('click',e=>{const d=e.target.closest&&e.target.closest
 S.local=true;S.ready=true;loadLocal();render();syncNow();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 // Updates: check for a new version whenever the app is opened or brought back, and reload once it's ready.
-const APPV='42';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
+const APPV='43';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const had=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
