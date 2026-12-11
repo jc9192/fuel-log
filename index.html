@@ -571,7 +571,7 @@ function mergeMine(q,db,noRecipes){
   const seen=new Set(mine.map(o=>(o.f.name+'|'+(o.f.brand||'')).toLowerCase()));
   return[...mine,...db.map((f,i)=>({f,i,s:rankScore(f,q)})).filter(o=>!seen.has((o.f.name+'|'+(o.f.brand||'')).toLowerCase()))].sort((a,b)=>b.s-a.s);
 }
-const mineRow=(f,attr)=>`<button class="item" ${attr}="${esc(f.id)}"><span class="t"><b>${esc(f.name)}${f.brand?' · '+esc(f.brand):''}</b><small>${esc(f.serving||'1 serving')} · P ${R(num(f.protein))} · C ${R(num(f.carbs))} · F ${R(num(f.fat))} · <span class="mine">${f.isRecipe?'My recipe':'My food'}${f.uses?' · used '+f.uses+'×':''}</span></small></span><span class="kc">${fmt(num(f.cal))}</span></button>`;
+const mineRow=(f,attr)=>`<button class="item" ${attr}="${esc(f.id)}"><span class="t"><b>${esc(f.name)}${f.brand?' · '+esc(f.brand):''}</b><small>${esc(f.serving||'1 serving')} · P ${R(num(f.protein))} · C ${R(num(f.carbs))} · F ${R(num(f.fat))} · <span class="mine">${f.isRecipe?'My recipe':'My food'}</span></small></span><span class="kc">${fmt(num(f.cal))}</span></button>`;
 function fillAdd(){const q=($('#aq')&&$('#aq').value||'').trim();$('#sheet').classList.toggle('typing',!!q);
   if(!q){const fs=freqFoods().slice(0,40);$('#alist').innerHTML=fs.length?H3('Your frequent foods')+fs.map(f=>mineRow(f,'data-pick')).join(''):`<div class="empty" style="padding:12px 4px">No saved foods yet. Scan, search, or enter one above.</div>`;$('#offRes').innerHTML='';LIVE.tok++;clearTimeout(LIVE.t);return}
   $('#alist').innerHTML='';
@@ -1128,7 +1128,7 @@ document.addEventListener('click',e=>{const d=e.target.closest&&e.target.closest
 S.local=true;S.ready=true;loadLocal();render();syncNow();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 // Updates: check for a new version whenever the app is opened or brought back, and reload once it's ready.
-const APPV='43';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
+const APPV='44';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const had=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
