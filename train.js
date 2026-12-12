@@ -507,6 +507,62 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => { const t = e.target; if (t.id === 'tm') { LQ.m = t.value; fillList(); } if (t.id === 'te') { LQ.e = t.value; fillList(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.f) { e.preventDefault(); e.target.blur(); } });
 
+
+/* ---------- Progress > Training ---------- */
+const paceTxt = m => { if (!(m > 0)) return '-'; const s = Math.round(m * 60); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+function runs() {
+  const out = []; const D = F.S.days || {};
+  Object.keys(D).sort().forEach(d => (D[d].ex || []).forEach(x => { if (x.act === 'run' && num(x.mi) > 0) out.push({ date: d, mi: num(x.mi), min: num(x.min), pace: num(x.min) > 0 ? num(x.min) / num(x.mi) : 0, name: x.name }); }));
+  return out;
+}
+const monOf = d => addD(d, -((pd(d).getDay() + 6) % 7));
+function barsSvg(vals, labels, { unit = '', color = 'var(--exc)', hi = -1, fmtV = v => r1(v) } = {}) {
+  const W = 340, H = 150, n = vals.length, mx = Math.max(1, ...vals), bw = (W - 8) / n;
+  return `<svg class="tch" viewBox="0 0 ${W} ${H}" role="img">${vals.map((v, i) => { const h = v / mx * (H - 40), x = 4 + i * bw; return `<rect x="${x + 3}" y="${H - 18 - h}" width="${bw - 6}" height="${Math.max(h, v ? 2 : 0)}" rx="4" fill="${i === hi ? color : `color-mix(in srgb, ${color} 55%, transparent)`}"/>${v ? `<text x="${x + bw / 2}" y="${H - 22 - h}" font-size="11" text-anchor="middle" fill="currentColor">${fmtV(v)}</text>` : ''}<text x="${x + bw / 2}" y="${H - 4}" font-size="10" text-anchor="middle" fill="currentColor" opacity=".6">${esc(labels[i])}</text>`; }).join('')}</svg>`;
+}
+function lineSvg(pts, { invert = false, fmtV = v => R(v), color = 'var(--exc)' } = {}) {
+  if (pts.length < 2) return '';
+  const W = 340, H = 150, vs = pts.map(p => p[1]), lo = Math.min(...vs), hi = Math.max(...vs), pad = (hi - lo || 1) * .15, a = lo - pad, b = hi + pad;
+  const X = i => 14 + i * (W - 28) / (pts.length - 1), Y = v => { const t = (v - a) / (b - a); return 14 + (invert ? t : 1 - t) * (H - 42); };
+  const best = invert ? vs.indexOf(lo) : vs.indexOf(hi), last = pts.length - 1;
+  return `<svg class="tch" viewBox="0 0 ${W} ${H}" role="img"><polyline fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" points="${pts.map((p, i) => X(i) + ',' + Y(p[1])).join(' ')}"/>${pts.map((p, i) => `<circle cx="${X(i)}" cy="${Y(p[1])}" r="${i === best || i === last ? 4 : 2.5}" fill="${color}"/>`).join('')}
+    <text x="${X(best)}" y="${Y(vs[best]) - 8}" font-size="11" text-anchor="${X(best) > W - 50 ? 'end' : X(best) < 50 ? 'start' : 'middle'}" fill="currentColor">${fmtV(vs[best])}</text>${best !== last ? `<text x="${X(last)}" y="${Y(vs[last]) + 16}" font-size="11" text-anchor="end" fill="currentColor">${fmtV(vs[last])}</text>` : ''}
+    <text x="14" y="${H - 4}" font-size="10" fill="currentColor" opacity=".6">${esc(pts[0][0].slice(5).replace('-', '/'))}</text><text x="${W - 14}" y="${H - 4}" font-size="10" text-anchor="end" fill="currentColor" opacity=".6">${esc(pts[last][0].slice(5).replace('-', '/'))}</text></svg>`;
+}
+let PG = { lift: '' };
+function progress() {
+  document.body.classList.remove('tlive');
+  if (!DB) { $('#top').innerHTML = '<h1>Training</h1>'; $('#main').innerHTML = '<div class="spin" aria-label="Loading"></div>'; loadEx().then(() => F.S.tab === 'tprog' && progress()).catch(() => {}); return; }
+  $('#top').innerHTML = '<h1>Training</h1>';
+  const R0 = runs(), T0 = today(), wk0 = monOf(T0), weeks = Array.from({ length: 8 }, (_, i) => addD(wk0, -7 * (7 - i)));
+  let h = '';
+  // running
+  const miW = weeks.map(w => R0.filter(r => r.date >= w && r.date < addD(w, 7)).reduce((a, r) => a + r.mi, 0));
+  const paced = R0.filter(r => r.pace > 3 && r.pace < 25), last20 = paced.slice(-20), thisWk = R0.filter(r => r.date >= wk0);
+  const best = paced.length ? paced.reduce((a, r) => r.pace < a.pace ? r : a) : null, longest = R0.length ? R0.reduce((a, r) => r.mi > a.mi ? r : a) : null;
+  const recentAvg = last20.slice(-5), avgP = recentAvg.length ? recentAvg.reduce((a, r) => a + r.min, 0) / recentAvg.reduce((a, r) => a + r.mi, 0) : 0;
+  h += `<div class="card"><h2>Running</h2>${R0.length ? `<div class="kpis"><div><b>${r1(thisWk.reduce((a, r) => a + r.mi, 0))} mi</b><small>this week (${thisWk.length} run${thisWk.length === 1 ? '' : 's'})</small></div><div><b>${paceTxt(avgP)}</b><small>avg mile, last ${recentAvg.length} runs</small></div><div><b>${best ? paceTxt(best.pace) : '-'}</b><small>fastest mile pace${best ? ` (${r1(best.mi)} mi)` : ''}</small></div><div><b>${longest ? r1(longest.mi) + ' mi' : '-'}</b><small>longest run</small></div></div>
+    <h3 class="sub">Miles per week</h3>${barsSvg(miW, weeks.map(w => w.slice(5).replace('-', '/')), { hi: 7 })}
+    ${last20.length > 1 ? `<h3 class="sub">Mile pace per run (higher on the chart = faster)</h3>${lineSvg(last20.map(r => [r.date, r.pace]), { invert: true, fmtV: paceTxt })}<p class="note">Easy runs should sit around 11:00 to 12:00. Faster isn't the goal on easy days; it's for your one quality run a week.</p>` : ''}
+    <h3 class="sub">Recent runs</h3><div class="list">${R0.slice(-6).reverse().map(r => `<div class="hrow"><b>${esc(pd(r.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}</b><span><i>${r1(r.mi)} mi</i><i>${r.min ? durTxt(r.min * 60) : ''}</i><i>${r.pace ? paceTxt(r.pace) + ' /mi' : ''}</i></span></div>`).join('')}</div>`
+    : '<p class="note">Log a run under Exercise on Today with minutes and miles, and your weekly miles and mile pace show up here. Strava import comes later.</p>'}</div>`;
+  // lifting
+  const L = logsSorted(), seen = new Map();
+  L.slice().reverse().forEach(l => l.blocks.forEach(b => b.forEach(x => { if (modeOf(x.eid) !== 'r') return; const e = Math.max(0, ...x.sets.filter(work).map(s => e1(num(s.w), num(s.r)))); if (!e) return; const o = seen.get(x.eid) || { eid: x.eid, pts: [], n: 0 }; o.pts.push([l.date, e]); o.n++; seen.set(x.eid, o); })));
+  const lifts = [...seen.values()].sort((a, b) => b.n - a.n);
+  if (!PG.lift || !seen.has(PG.lift)) PG.lift = lifts[0] ? lifts[0].eid : '';
+  const sel = seen.get(PG.lift);
+  const setsW = weeks.slice(-2).map(w => { const m = {}; L.filter(l => l.date >= w && l.date < addD(w, 7)).forEach(l => l.blocks.forEach(b => b.forEach(x => { const n = x.sets.filter(work).length; (ex(x.eid).pri || []).forEach(k => m[k] = (m[k] || 0) + n); }))); return m; });
+  const musc = [...new Set([...Object.keys(setsW[0]), ...Object.keys(setsW[1])])].sort((a, b) => (setsW[1][b] || 0) - (setsW[1][a] || 0)), mx = Math.max(1, ...musc.map(m => Math.max(setsW[0][m] || 0, setsW[1][m] || 0)));
+  h += `<div class="card"><h2>Lifting</h2>${lifts.length ? `<div class="kpis"><div><b>${L.filter(l => l.date >= wk0).length}</b><small>workouts this week</small></div><div><b>${L.length}</b><small>workouts total</small></div></div>
+    <h3 class="sub">Estimated 1-rep max</h3><select id="pgLift" aria-label="Exercise">${lifts.map(o => `<option value="${esc(o.eid)}" ${o.eid === PG.lift ? 'selected' : ''}>${esc(ex(o.eid).name)} (${o.n})</option>`).join('')}</select>
+    ${sel && sel.pts.length > 1 ? lineSvg(sel.pts, { fmtV: v => R(v) + ' lb' }) : `<p class="note">${sel ? `${R(sel.pts[0][1])} lb so far. The chart starts after your second session.` : ''}</p>`}
+    <h3 class="sub">Personal records</h3><div class="list">${lifts.slice(0, 12).map(o => { const b = bests(o.eid); return `<div class="hrow"><b>${esc(ex(o.eid).name)}</b><span><i>${b.w} lb × ${b.wr}</i><i>est. 1RM ${b.e} lb</i></span></div>`; }).join('')}</div>
+    ${musc.length ? `<h3 class="sub">Working sets per muscle: last week vs this week</h3><div class="mbars two">${musc.map(m => `<div class="mb"><span>${esc(cap(m))}</span><span class="pair"><i class="lw" style="width:${(setsW[0][m] || 0) / mx * 100}%"></i><i style="width:${(setsW[1][m] || 0) / mx * 100}%"></i></span><b>${setsW[0][m] || 0} → ${setsW[1][m] || 0}</b></div>`).join('')}</div>` : ''}`
+    : '<p class="note">Finish a workout in Train and your lifts, records and weekly sets show up here.</p>'}</div>`;
+  $('#main').innerHTML = h;
+}
+document.addEventListener('change', e => { if (e.target.id === 'pgLift') { PG.lift = e.target.value; progress(); } });
 /* ---------- styles ---------- */
 const css = document.createElement('style');
 css.textContent = `
@@ -554,9 +610,11 @@ body.tlive .tabs{display:none}body.tlive .toast{bottom:calc(150px + env(safe-are
 #tiv.ph-work{background:#1f7a52}#tiv.ph-rest{background:#8a5a12}#tiv.ph-done{background:var(--field)}
 .ivp{font-size:28px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}.ivt{font-size:min(30vw,180px);font-weight:700;line-height:1}.ivr{font-size:18px;opacity:.85}
 #tiv .btns{width:min(360px,80vw)}#tiv .btn.alt{background:rgba(255,255,255,.18);color:#fff}#tiv .btn{background:#fff;color:#111}
+.mbars.two .mb{grid-template-columns:100px 1fr 52px}.pair{display:grid;gap:3px}.pair i{display:block;height:7px;border-radius:4px;background:var(--exc)}.pair i.lw{opacity:.4}
+#main select#pgLift{margin-bottom:6px}
 @media(max-width:380px){.srow{grid-template-columns:40px 1fr 1fr 40px 42px;gap:6px}.topts .opt{font-size:13px}}`;
 document.head.appendChild(css);
 
-window.TR = { render, banner, home: () => { V = LW ? 'live' : 'home'; } };
+window.TR = { render, banner, progress, home: () => { V = LW ? 'live' : 'home'; } };
 if (LW) F.render(); // show the "workout in progress" banner after a reload
 })();

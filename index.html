@@ -291,15 +291,15 @@ function logFood(food,qty,meal,date,amt,unit,pg){
 }
 
 /* ---------- render ---------- */
-const SEC={today:'diet',foods:'diet',train:'train',history:'progress',goals:'progress',settings:'settings'};
+const SEC={today:'diet',foods:'diet',train:'train',history:'progress',tprog:'progress',goals:'progress',settings:'settings'};
 const segH=(items,cur,attr='tab')=>`<div class="seg" role="tablist">${items.map(([k,l])=>`<button role="tab" aria-selected="${k===cur}" class="${k===cur?'on':''}" data-${attr}="${k}">${l}</button>`).join('')}</div>`;
 function render(){
   $('#note').innerHTML=(S.note?`<div class="warn">${esc(S.note)}</div>`:'')+(S.local&&S.ready&&!ls('fuel-ghtoken')&&(S.foods.length||Object.keys(S.days).length)&&(()=>{let l='';try{l=localStorage.getItem('fuel-lastbackup')||''}catch(e){}return !l||l<addD(today(),-14)})()?`<div class="warn">Your log lives on this device only. <button class="linkb" data-act="goSync">Turn on sync</button> or <button class="linkb" data-act="backup">save a backup</button>.</div>`:'');
   document.body.classList.remove('tlive');if(window.TR)$('#note').insertAdjacentHTML('beforeend',TR.banner());
   if(!S.ready){$('#top').innerHTML='<h1>Fuel Log</h1>';return}
   const sec=SEC[S.tab]||'diet';document.querySelectorAll('.tab[data-sec]').forEach(b=>b.classList.toggle('on',b.dataset.sec===sec));
-  $('#seg').innerHTML=sec==='diet'?segH([['today','Today'],['foods','My foods']],S.tab):sec==='progress'?segH([['history','Progress'],['goals','Goals']],S.tab):'';
-  if(S.tab==='train'){if(window.TR)return TR.render();S.tab='today'}
+  $('#seg').innerHTML=sec==='diet'?segH([['today','Today'],['foods','My foods']],S.tab):sec==='progress'?segH([['history','Diet'],['tprog','Training'],['goals','Goals']],S.tab):'';
+  if(S.tab==='train'||S.tab==='tprog'){if(window.TR)return S.tab==='train'?TR.render():TR.progress();S.tab='today'}
   ({today:rToday,foods:rFoods,history:rHist,goals:rGoals,settings:rSettings})[S.tab]();
 }
 /* ---------- exercise ---------- */
