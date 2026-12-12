@@ -13,7 +13,7 @@ CHAINS = {'mcdonalds': "McDonald's", 'chick-fil-a': 'Chick-fil-A', 'taco-bell': 
           'burger-king': 'Burger King', 'chipotle': 'Chipotle', 'subway': 'Subway', 'starbucks': 'Starbucks',
           'panera-bread': 'Panera Bread', 'five-guys': 'Five Guys', 'in-n-out-burger': 'In-N-Out Burger',
           'popeyes': 'Popeyes', 'kfc': 'KFC', 'panda-express': 'Panda Express', 'dominos-pizza': "Domino's",
-          'pizza-hut': 'Pizza Hut',
+          'pizza-hut': 'Pizza Hut', 'jack-in-the-box': 'Jack in the Box',
           # coffee, donut and smoothie shops
           'dunkin-donuts': "Dunkin'", 'caribou-coffee': 'Caribou Coffee', 'tim-hortons': 'Tim Hortons',
           'krispy-kreme': 'Krispy Kreme', 'jamba-juice': 'Jamba', 'smoothie-king': 'Smoothie King',
