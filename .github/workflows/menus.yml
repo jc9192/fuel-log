@@ -18,6 +18,8 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: python scripts/scrape_menus.py
+      - name: Starbucks from starbucks.com (keeps older data if it fails)
+        run: python scripts/starbucks_menu.py || true
       - name: Commit updated menus
         run: |
           git config user.name "fuel-log-bot"
