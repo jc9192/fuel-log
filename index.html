@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Fuel Log</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -14,6 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
+html,body,button,a,input,select,label,.item,.cd{touch-action:manipulation}
 /* VOICE: brisk, friendly, a tool you open five times a day; numbers first.
    IDEA: a kitchen ticket / food label: a bold green field holding today's number, a clean ledger below.
    PICTURE: the calorie ring and macro bars at the top of Today are the picture.
@@ -1154,7 +1155,7 @@ window.FL={get S(){return S},estKcal,esc,num,r1,R,fmt,today,ymd,pd,addD,nid,save
 S.local=true;S.ready=true;loadLocal();render();syncNow();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 // Updates: check for a new version whenever the app is opened or brought back, and reload once it's ready.
-const APPV='55';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
+const APPV='56';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const had=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
