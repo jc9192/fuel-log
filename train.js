@@ -122,7 +122,8 @@ function render() {
   ensureSeed();
   if (V === 'live' && !LW) V = 'home';
   document.body.classList.toggle('tlive', V === 'live');
-  ({ home: rHome, live: rLive, lib: rLib })[V]();
+  const sg = $('#seg'); if (sg) sg.innerHTML = V === 'live' ? '' : `<div class="seg" role="tablist">${[['home', 'Workout'], ['lib', 'Exercises'], ['hist', 'History']].map(([k, l]) => `<button role="tab" aria-selected="${k === V}" class="${k === V ? 'on' : ''}" data-t="${k}">${l}</button>`).join('')}</div>`;
+  ({ home: rHome, live: rLive, lib: rLib, hist: rHist })[V]();
 }
 function banner() {
   const bar = $('#tbar'); if (bar && !(F.S.tab === 'train' && V === 'live')) bar.remove();
@@ -151,8 +152,16 @@ function rHome() {
   const ml = Object.entries(mus).sort((a, b) => b[1] - a[1]), mx = Math.max(1, ...ml.map(m => m[1]));
   h += `<div class="card"><h2>This week</h2><div class="kpis"><div><b>${wk.length}</b><small>workouts</small></div><div><b>${fmt(wk.reduce((a, l) => a + (l.vol || 0), 0))}</b><small>lb lifted</small></div></div>
     ${ml.length ? `<h3 class="sub">Working sets by muscle</h3><div class="mbars">${ml.map(([m, n]) => `<div class="mb"><span>${esc(cap(m))}</span><i style="width:${n / mx * 100}%"></i><b>${n}</b></div>`).join('')}</div>` : '<p class="note">Finish a workout and your sets per muscle show up here.</p>'}</div>`;
-  h += `<div class="card"><h2>Recent workouts</h2>${ls.length ? `<div class="list">${ls.slice(0, S().tAll ? 200 : 8).map(l => `<button class="item" data-t="log" data-id="${esc(l.id)}"><span class="t"><b>${esc(l.name)}</b><small>${esc(pd(l.date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }))} · ${durTxt(l.dur || 0)} · ${l.nsets || 0} sets${l.prs && l.prs.length ? ` · ${l.prs.length} PR${l.prs.length > 1 ? 's' : ''}` : ''}</small></span><span class="kc">${fmt(l.vol || 0)} lb</span></button>`).join('')}</div>${ls.length > 8 && !S().tAll ? '<div class="btns"><button class="btn alt" data-t="allLogs">Show all</button></div>' : ''}` : '<p class="note">No workouts yet.</p>'}</div>`;
+  h += `<div class="card"><h2>Recent workouts</h2>${ls.length ? `<div class="list">${ls.slice(0, 5).map(l => logRow(l)).join('')}</div>${ls.length > 5 ? '<div class="btns"><button class="btn alt" data-t="hist">See all workouts</button></div>' : ''}` : '<p class="note">No workouts yet.</p>'}</div>`;
   $('#main').innerHTML = h;
+}
+const logRow = l => `<button class="item" data-t="log" data-id="${esc(l.id)}"><span class="t"><b>${esc(l.name)}</b><small>${esc(pd(l.date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }))} · ${durTxt(l.dur || 0)} · ${l.nsets || 0} sets${l.prs && l.prs.length ? ` · ${l.prs.length} PR${l.prs.length > 1 ? 's' : ''}` : ''}</small></span><span class="kc">${fmt(l.vol || 0)} lb</span></button>`;
+function rHist() {
+  const ls = logsSorted();
+  $('#top').innerHTML = '<h1>History</h1>';
+  if (!ls.length) { $('#main').innerHTML = '<div class="card"><p class="note">No workouts yet. Finished workouts show up here.</p></div>'; return; }
+  const by = {}; ls.forEach(l => { const k = l.date.slice(0, 7); (by[k] ||= []).push(l); });
+  $('#main').innerHTML = Object.entries(by).map(([k, L]) => `<div class="card"><h2>${esc(pd(k + '-01').toLocaleDateString(undefined, { month: 'long', year: 'numeric' }))}</h2><p class="note">${L.length} workout${L.length > 1 ? 's' : ''} · ${fmt(L.reduce((a, l) => a + (l.vol || 0), 0))} lb · ${durTxt(L.reduce((a, l) => a + (l.dur || 0), 0))}</p><div class="list">${L.map(logRow).join('')}</div></div>`).join('');
 }
 function rLive() {
   const done = allSets().filter(o => o.s.done).length, tot = allSets().length;
@@ -197,7 +206,7 @@ function drawBar() {
     <button data-t="addex" aria-label="Add exercise"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg></button></div>`;
 }
 function rLib() {
-  $('#top').innerHTML = `<button class="datebtn" data-t="home" aria-label="Back">‹</button><div class="dt"><h1>Exercises</h1></div><button class="btn sm" data-t="newex">New</button>`;
+  $('#top').innerHTML = `<h1>Exercises</h1><button class="btn sm" data-t="newex">New exercise</button>`;
   $('#main').innerHTML = pickerHead() + '<div class="card list" id="tlist" style="padding:4px 12px"></div>';
   fillList();
 }
@@ -409,7 +418,9 @@ document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-t]'); if (!b || b.disabled) return;
   const a = b.dataset.t, { bi, ei, si } = at(b); const it = LW && bi >= 0 && LW.blocks[bi] ? LW.blocks[bi][ei] : null;
   if (a === 'resume') { F.S.tab = 'train'; V = 'live'; F.closeSheet(); F.render(); wake(true); const c = curPos(); if (c) setTimeout(() => scrollToEx(c.bi, c.ei), 60); return; }
-  if (a === 'home') { V = 'home'; return render(); }
+  if (a === 'home') { V = 'home'; render(); return scrollTo(0, 0); }
+  if (a === 'pgsub') { PG.sub = b.dataset.v; return progress(); }
+  if (a === 'hist') { V = 'hist'; render(); return scrollTo(0, 0); }
   if (a === 'start') { const P = activeProg(); if (P && !LW) startWorkout(P, +b.dataset.d); return; }
   if (a === 'empty') { if (!LW) startWorkout(null, -1); return; }
   if (a === 'lib') { V = 'lib'; PK = { mode: 'lib' }; LQ = { q: '', m: '', e: '' }; render(); scrollTo(0, 0); return; }
@@ -419,7 +430,6 @@ document.addEventListener('click', e => {
   if (a === 'ivGo') { const w = R(num($('#ivW').value)), r = R(num($('#ivR').value)), n = R(num($('#ivN').value)); if (w > 0 && n > 0) ivStart(w, r, n); return; }
   if (a === 'ivPause') { if (!IV) return; if (IV.paused) { IV.end = Date.now() + IV.paused * 1000; IV.paused = 0; b.textContent = 'Pause'; } else { IV.paused = Math.max(0, (IV.end - Date.now()) / 1000); b.textContent = 'Resume'; } ivDraw(); return; }
   if (a === 'ivStop') { IV = null; const o = $('#tiv'); if (o) o.remove(); if (!(LW && V === 'live')) wake(false); return; }
-  if (a === 'allLogs') { F.S.tAll = 1; return render(); }
   if (a === 'log') { const l = T().logs[b.dataset.id]; if (l) summary(l, false); return; }
   if (a === 'share') { const l = T().logs[b.dataset.id]; if (l) share(l); return; }
   if (a === 'dellog') {
@@ -498,6 +508,62 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => { const t = e.target; if (t.id === 'tm') { LQ.m = t.value; fillList(); } if (t.id === 'te') { LQ.e = t.value; fillList(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.f) { e.preventDefault(); e.target.blur(); } });
 
+
+/* ---------- Progress > Training ---------- */
+const paceTxt = m => { if (!(m > 0)) return '-'; const s = Math.round(m * 60); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+function runs() {
+  const out = []; const D = F.S.days || {};
+  Object.keys(D).sort().forEach(d => (D[d].ex || []).forEach(x => { if (x.act === 'run' && num(x.mi) > 0) out.push({ date: d, mi: num(x.mi), min: num(x.min), pace: num(x.min) > 0 ? num(x.min) / num(x.mi) : 0, name: x.name }); }));
+  return out;
+}
+const monOf = d => addD(d, -((pd(d).getDay() + 6) % 7));
+function barsSvg(vals, labels, { unit = '', color = 'var(--exc)', hi = -1, fmtV = v => r1(v) } = {}) {
+  const W = 340, H = 150, n = vals.length, mx = Math.max(1, ...vals), bw = (W - 8) / n;
+  return `<svg class="tch" viewBox="0 0 ${W} ${H}" role="img">${vals.map((v, i) => { const h = v / mx * (H - 40), x = 4 + i * bw; return `<rect x="${x + 3}" y="${H - 18 - h}" width="${bw - 6}" height="${Math.max(h, v ? 2 : 0)}" rx="4" fill="${i === hi ? color : `color-mix(in srgb, ${color} 55%, transparent)`}"/>${v ? `<text x="${x + bw / 2}" y="${H - 22 - h}" font-size="11" text-anchor="middle" fill="currentColor">${fmtV(v)}</text>` : ''}<text x="${x + bw / 2}" y="${H - 4}" font-size="10" text-anchor="middle" fill="currentColor" opacity=".6">${esc(labels[i])}</text>`; }).join('')}</svg>`;
+}
+function lineSvg(pts, { invert = false, fmtV = v => R(v), color = 'var(--exc)' } = {}) {
+  if (pts.length < 2) return '';
+  const W = 340, H = 150, vs = pts.map(p => p[1]), lo = Math.min(...vs), hi = Math.max(...vs), pad = (hi - lo || 1) * .15, a = lo - pad, b = hi + pad;
+  const X = i => 14 + i * (W - 28) / (pts.length - 1), Y = v => { const t = (v - a) / (b - a); return 14 + (invert ? t : 1 - t) * (H - 42); };
+  const best = invert ? vs.indexOf(lo) : vs.indexOf(hi), last = pts.length - 1;
+  return `<svg class="tch" viewBox="0 0 ${W} ${H}" role="img"><polyline fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" points="${pts.map((p, i) => X(i) + ',' + Y(p[1])).join(' ')}"/>${pts.map((p, i) => `<circle cx="${X(i)}" cy="${Y(p[1])}" r="${i === best || i === last ? 4 : 2.5}" fill="${color}"/>`).join('')}
+    <text x="${X(best)}" y="${Y(vs[best]) - 8}" font-size="11" text-anchor="${X(best) > W - 50 ? 'end' : X(best) < 50 ? 'start' : 'middle'}" fill="currentColor">${fmtV(vs[best])}</text>${best !== last ? `<text x="${X(last)}" y="${Y(vs[last]) + 16}" font-size="11" text-anchor="end" fill="currentColor">${fmtV(vs[last])}</text>` : ''}
+    <text x="14" y="${H - 4}" font-size="10" fill="currentColor" opacity=".6">${esc(pts[0][0].slice(5).replace('-', '/'))}</text><text x="${W - 14}" y="${H - 4}" font-size="10" text-anchor="end" fill="currentColor" opacity=".6">${esc(pts[last][0].slice(5).replace('-', '/'))}</text></svg>`;
+}
+let PG = { lift: '', sub: 'run' };
+function progress() {
+  document.body.classList.remove('tlive');
+  if (!DB) { $('#top').innerHTML = '<h1>Training</h1>'; $('#main').innerHTML = '<div class="spin" aria-label="Loading"></div>'; loadEx().then(() => F.S.tab === 'tprog' && progress()).catch(() => {}); return; }
+  $('#top').innerHTML = '';
+  const R0 = runs(), T0 = today(), wk0 = monOf(T0), weeks = Array.from({ length: 8 }, (_, i) => addD(wk0, -7 * (7 - i)));
+  let h = `<div class="subseg">${[['run', 'Running'], ['lift', 'Lifting']].map(([k, l]) => `<button class="chip${k === PG.sub ? ' on' : ''}" data-t="pgsub" data-v="${k}" aria-pressed="${k === PG.sub}">${l}</button>`).join('')}</div>`;
+  // running
+  const miW = weeks.map(w => R0.filter(r => r.date >= w && r.date < addD(w, 7)).reduce((a, r) => a + r.mi, 0));
+  const paced = R0.filter(r => r.pace > 3 && r.pace < 25), last20 = paced.slice(-20), thisWk = R0.filter(r => r.date >= wk0);
+  const best = paced.length ? paced.reduce((a, r) => r.pace < a.pace ? r : a) : null, longest = R0.length ? R0.reduce((a, r) => r.mi > a.mi ? r : a) : null;
+  const recentAvg = last20.slice(-5), avgP = recentAvg.length ? recentAvg.reduce((a, r) => a + r.min, 0) / recentAvg.reduce((a, r) => a + r.mi, 0) : 0;
+  if (PG.sub === 'run') h += `<div class="card">${R0.length ? `<div class="kpis"><div><b>${r1(thisWk.reduce((a, r) => a + r.mi, 0))} mi</b><small>this week (${thisWk.length} run${thisWk.length === 1 ? '' : 's'})</small></div><div><b>${paceTxt(avgP)}</b><small>avg mile, last ${recentAvg.length} runs</small></div><div><b>${best ? paceTxt(best.pace) : '-'}</b><small>fastest mile pace${best ? ` (${r1(best.mi)} mi)` : ''}</small></div><div><b>${longest ? r1(longest.mi) + ' mi' : '-'}</b><small>longest run</small></div></div>
+    <h3 class="sub">Miles per week</h3>${barsSvg(miW, weeks.map(w => w.slice(5).replace('-', '/')), { hi: 7 })}
+    ${last20.length > 1 ? `<h3 class="sub">Mile pace per run (higher on the chart = faster)</h3>${lineSvg(last20.map(r => [r.date, r.pace]), { invert: true, fmtV: paceTxt })}<p class="note">Easy runs should sit around 11:00 to 12:00. Faster isn't the goal on easy days; it's for your one quality run a week.</p>` : ''}
+    <h3 class="sub">Recent runs</h3><div class="list">${R0.slice(-6).reverse().map(r => `<div class="hrow"><b>${esc(pd(r.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}</b><span><i>${r1(r.mi)} mi</i><i>${r.min ? durTxt(r.min * 60) : ''}</i><i>${r.pace ? paceTxt(r.pace) + ' /mi' : ''}</i></span></div>`).join('')}</div>`
+    : '<p class="note">Log a run under Exercise on Today with minutes and miles, and your weekly miles and mile pace show up here. Strava import comes later.</p>'}</div>`;
+  // lifting
+  const L = logsSorted(), seen = new Map();
+  L.slice().reverse().forEach(l => l.blocks.forEach(b => b.forEach(x => { if (modeOf(x.eid) !== 'r') return; const e = Math.max(0, ...x.sets.filter(work).map(s => e1(num(s.w), num(s.r)))); if (!e) return; const o = seen.get(x.eid) || { eid: x.eid, pts: [], n: 0 }; o.pts.push([l.date, e]); o.n++; seen.set(x.eid, o); })));
+  const lifts = [...seen.values()].sort((a, b) => b.n - a.n);
+  if (!PG.lift || !seen.has(PG.lift)) PG.lift = lifts[0] ? lifts[0].eid : '';
+  const sel = seen.get(PG.lift);
+  const setsW = weeks.slice(-2).map(w => { const m = {}; L.filter(l => l.date >= w && l.date < addD(w, 7)).forEach(l => l.blocks.forEach(b => b.forEach(x => { const n = x.sets.filter(work).length; (ex(x.eid).pri || []).forEach(k => m[k] = (m[k] || 0) + n); }))); return m; });
+  const musc = [...new Set([...Object.keys(setsW[0]), ...Object.keys(setsW[1])])].sort((a, b) => (setsW[1][b] || 0) - (setsW[1][a] || 0)), mx = Math.max(1, ...musc.map(m => Math.max(setsW[0][m] || 0, setsW[1][m] || 0)));
+  if (PG.sub === 'lift') h += `<div class="card">${lifts.length ? `<div class="kpis"><div><b>${L.filter(l => l.date >= wk0).length}</b><small>workouts this week</small></div><div><b>${L.length}</b><small>workouts total</small></div></div>
+    <h3 class="sub">Estimated 1-rep max</h3><select id="pgLift" aria-label="Exercise">${lifts.map(o => `<option value="${esc(o.eid)}" ${o.eid === PG.lift ? 'selected' : ''}>${esc(ex(o.eid).name)} (${o.n})</option>`).join('')}</select>
+    ${sel && sel.pts.length > 1 ? lineSvg(sel.pts, { fmtV: v => R(v) + ' lb' }) : `<p class="note">${sel ? `${R(sel.pts[0][1])} lb so far. The chart starts after your second session.` : ''}</p>`}
+    <h3 class="sub">Personal records</h3><div class="list">${lifts.slice(0, 12).map(o => { const b = bests(o.eid); return `<div class="hrow"><b>${esc(ex(o.eid).name)}</b><span><i>${b.w} lb × ${b.wr}</i><i>est. 1RM ${b.e} lb</i></span></div>`; }).join('')}</div>
+    ${musc.length ? `<h3 class="sub">Working sets per muscle: last week vs this week</h3><div class="mbars two">${musc.map(m => `<div class="mb"><span>${esc(cap(m))}</span><span class="pair"><i class="lw" style="width:${(setsW[0][m] || 0) / mx * 100}%"></i><i style="width:${(setsW[1][m] || 0) / mx * 100}%"></i></span><b>${setsW[0][m] || 0} → ${setsW[1][m] || 0}</b></div>`).join('')}</div>` : ''}`
+    : '<p class="note">Finish a workout in Train and your lifts, records and weekly sets show up here.</p>'}</div>`;
+  $('#main').innerHTML = h;
+}
+document.addEventListener('change', e => { if (e.target.id === 'pgLift') { PG.lift = e.target.value; progress(); } });
 /* ---------- styles ---------- */
 const css = document.createElement('style');
 css.textContent = `
@@ -545,9 +611,11 @@ body.tlive .tabs{display:none}body.tlive .toast{bottom:calc(150px + env(safe-are
 #tiv.ph-work{background:#1f7a52}#tiv.ph-rest{background:#8a5a12}#tiv.ph-done{background:var(--field)}
 .ivp{font-size:28px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}.ivt{font-size:min(30vw,180px);font-weight:700;line-height:1}.ivr{font-size:18px;opacity:.85}
 #tiv .btns{width:min(360px,80vw)}#tiv .btn.alt{background:rgba(255,255,255,.18);color:#fff}#tiv .btn{background:#fff;color:#111}
+.mbars.two .mb{grid-template-columns:100px 1fr 52px}.pair{display:grid;gap:3px}.pair i{display:block;height:7px;border-radius:4px;background:var(--exc)}.pair i.lw{opacity:.4}
+#main select#pgLift{margin-bottom:6px}
 @media(max-width:380px){.srow{grid-template-columns:40px 1fr 1fr 40px 42px;gap:6px}.topts .opt{font-size:13px}}`;
 document.head.appendChild(css);
 
-window.TR = { render, banner };
+window.TR = { render, banner, progress, home: () => { V = LW ? 'live' : 'home'; } };
 if (LW) F.render(); // show the "workout in progress" banner after a reload
 })();
