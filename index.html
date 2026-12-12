@@ -99,7 +99,7 @@ h1{font-size:28px;line-height:1.1}h2{font-size:20px}
 .empty{padding:4px 16px 14px;color:var(--mute);font-size:14px}
 .tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:5}
 .tabs .ver{position:absolute;right:10px;top:-17px;font-size:10px;line-height:14px;color:var(--mute);opacity:.8;pointer-events:none;font-variant-numeric:tabular-nums}
-.tabs .in{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));max-width:640px;width:100%;align-items:end}
+.tabs .in{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));max-width:640px;width:100%;align-items:end}
 .tab{border:0;background:none;padding:6px 0;font-size:12px;color:var(--mute);cursor:pointer;display:grid;justify-items:center;gap:2px;min-height:50px}
 .tab svg{width:24px;height:24px}.tab.on{color:var(--ink);font-weight:600}
 .scanb{width:62px;height:62px;border-radius:50%;background:var(--field);color:var(--lime);border:4px solid var(--card);margin:-26px auto 0;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.25)}
@@ -161,8 +161,9 @@ td:first-child,th:first-child{text-align:left}th{font-weight:500;color:var(--mut
 </div>
 <nav class="tabs"><span class="ver" id="ver"></span><div class="in">
   <button class="tab" data-tab="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Today</button>
-  <button class="tab" data-tab="foods"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>My foods</button>
+  <button class="tab" data-tab="foods"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Foods</button>
   <button class="tab" id="scanTab" aria-label="Scan or snap a photo"><span class="scanb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg></span></button>
+  <button class="tab" data-tab="train"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10v4M6.5 7.5v9M17.5 7.5v9M21 10v4M6.5 12h11"/></svg>Train</button>
   <button class="tab" data-tab="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 18l5-6 4 3 7-9"/><path d="M15 6h5v5"/></svg>Progress</button>
   <button class="tab" data-tab="goals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Goals</button>
 </div></nav>
@@ -172,6 +173,7 @@ td:first-child,th:first-child{text-align:left}th{font-weight:500;color:var(--mut
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
 <script>function setPal(k){document.documentElement.dataset.pal=k;const m=document.querySelector('meta[name=theme-color]');if(m)m.content={forest:'#1d4a37',midnight:'#1c2447',charcoal:'#24272e',plum:'#3b2149'}[k]||'#1c2447'}try{setPal(localStorage.getItem('fuel-pal')||'midnight')}catch(e){setPal('midnight')}</script>
 <script src="zxing.min.js"></script>
+<script src="train.js" defer></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -193,20 +195,21 @@ const normCode=c=>{c=String(c||'').replace(/\D/g,'');return c.length===13&&c[0]=
 const nid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const defMeal=()=>{const h=new Date().getHours();return h<11?'Breakfast':h<16?'Lunch':h<21?'Dinner':'Snacks'};
 
-let S={date:today(),tab:'today',goals:{...DEF},foods:[],days:{},weights:{},ready:false,local:false,note:''};
+let S={date:today(),tab:'today',goals:{...DEF},foods:[],days:{},weights:{},train:{progs:{},logs:{},cx:{},set:{}},ready:false,local:false,note:''};
+const newTrain=t=>({progs:{},logs:{},cx:{},set:{},...(t||{})});
 const db=null,prof=null;let pendingCode='';
 const q={};const serial=(k,fn)=>(q[k]=(q[k]||Promise.resolve()).catch(()=>{}).then(fn));
 
 /* ---------- storage ---------- */
 S.mt={};
 // Each record (goals, a food, a day, a weigh-in) gets a "last changed" time so two devices can merge.
-const kv=o=>{const m={g:o.goals||{}};(o.foods||[]).forEach(f=>{if(f&&f.id)m['f:'+f.id]=f});Object.entries(o.days||{}).forEach(([d,v])=>m['d:'+d]=v);Object.entries(o.weights||{}).forEach(([d,v])=>m['w:'+d]=v);return m};
+const kv=o=>{const m={g:o.goals||{}};(o.foods||[]).forEach(f=>{if(f&&f.id)m['f:'+f.id]=f});Object.entries(o.days||{}).forEach(([d,v])=>m['d:'+d]=v);Object.entries(o.weights||{}).forEach(([d,v])=>m['w:'+d]=v);const t=o.train||{};m.T=t.set||{};Object.entries(t.progs||{}).forEach(([k,v])=>m['P:'+k]=v);Object.entries(t.logs||{}).forEach(([k,v])=>m['L:'+k]=v);Object.entries(t.cx||{}).forEach(([k,v])=>m['X:'+k]=v);return m};
 let SNAP=null;
 function stamp(){const m=kv(S),now=Date.now(),cur={};let ch=false;for(const k in m){const j=JSON.stringify(m[k]);cur[k]=j;if(SNAP&&SNAP[k]!==j){S.mt[k]=now;ch=true}}if(SNAP)for(const k in SNAP)if(!(k in cur)){S.mt[k]=now;ch=true}SNAP=cur;return ch}
 const snapNow=()=>{SNAP=null;stamp()};
-function writeLocal(){try{localStorage.setItem('fuel-v1',JSON.stringify({goals:S.goals,foods:S.foods,days:S.days,weights:S.weights,mt:S.mt}))}catch(e){}}
+function writeLocal(){try{localStorage.setItem('fuel-v1',JSON.stringify({goals:S.goals,foods:S.foods,days:S.days,weights:S.weights,train:S.train,mt:S.mt}))}catch(e){}}
 function saveLocal(){if(!S.local)return;const ch=stamp();writeLocal();if(ch)syncSoon()}
-function loadLocal(){try{const o=JSON.parse(localStorage.getItem('fuel-v1')||'null');if(o){S.goals={...DEF,...o.goals};S.foods=o.foods||[];S.days=o.days||{};S.weights=o.weights||{};S.mt=o.mt||{}}}catch(e){}snapNow()}
+function loadLocal(){try{const o=JSON.parse(localStorage.getItem('fuel-v1')||'null');if(o){S.goals={...DEF,...o.goals};S.foods=o.foods||[];S.days=o.days||{};S.weights=o.weights||{};S.train=newTrain(o.train);S.mt=o.mt||{}}}catch(e){}snapNow()}
 /* ---------- sync (private GitHub gist) ---------- */
 const GH='https://api.github.com',GFILE='fuel-log.json',GDESC='Fuel Log sync (private data, do not share)';
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k)||'';v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){return''}};
@@ -220,13 +223,13 @@ function mergeRemote(R){
     if(rt>lt){take=rh?Rm[k]:undefined;mt[k]=rt}else if(lt>rt){take=lh?L[k]:undefined;if(lh!==rh||JSON.stringify(L[k])!==JSON.stringify(Rm[k]))localNewer=true}
     else if(lh&&rh&&JSON.stringify(L[k])!==JSON.stringify(Rm[k])){localNewer=true;
       if(k==='g'){const isDef=o=>N.every(n=>num(o[n])===DEF[n]);take=isDef(L[k])&&!isDef(Rm[k])?Rm[k]:L[k]}
-      else if(k.startsWith('d:')){const ids=new Set((L[k].entries||[]).map(e=>e.id));take={...Rm[k],...L[k],entries:[...(L[k].entries||[]),...(Rm[k].entries||[]).filter(e=>!ids.has(e.id))]}}
+      else if(k.startsWith('d:')){const ids=new Set((L[k].entries||[]).map(e=>e.id));const xids=new Set((L[k].ex||[]).map(e=>e.id)),rx=(Rm[k].ex||[]).filter(e=>!xids.has(e.id));take={...Rm[k],...L[k],entries:[...(L[k].entries||[]),...(Rm[k].entries||[]).filter(e=>!ids.has(e.id))]};if(rx.length)take.ex=[...(L[k].ex||[]),...rx]}
       else take=L[k]}
     else{take=lh?L[k]:Rm[k];if(lh!==rh)localNewer=true}
     if(take!==undefined)out[k]=take;
     if(JSON.stringify(take)!==JSON.stringify(L[k]))changed=true});
-  if(changed){S.goals={...DEF,...(out.g||{})};S.foods=[];S.days={};S.weights={};
-    Object.entries(out).forEach(([k,v])=>{const t=k.slice(0,2),id=k.slice(2);if(t==='f:')S.foods.push(v);else if(t==='d:')S.days[id]=v;else if(t==='w:')S.weights[id]=v})}
+  if(changed){S.goals={...DEF,...(out.g||{})};S.foods=[];S.days={};S.weights={};S.train=newTrain({set:out.T||{}});
+    Object.entries(out).forEach(([k,v])=>{const t=k.slice(0,2),id=k.slice(2);if(t==='f:')S.foods.push(v);else if(t==='d:')S.days[id]=v;else if(t==='w:')S.weights[id]=v;else if(t==='P:')S.train.progs[id]=v;else if(t==='L:')S.train.logs[id]=v;else if(t==='X:')S.train.cx[id]=v})}
   S.mt=mt;snapNow();writeLocal();return{changed,localNewer};
 }
 async function findGist(){
@@ -242,7 +245,7 @@ async function syncNow(){
     if(id){const r=await ghFetch('/gists/'+id);
       if(r.status===404){ls('fuel-gistid','');id=''}else{if(!r.ok)throw r;const g=await r.json(),f=g.files&&g.files[GFILE];
         if(f){const txt=f.truncated?await fetch(f.raw_url,{cache:'no-store'}).then(x=>x.text()):f.content;let R=null;try{R=JSON.parse(txt)}catch(e){}if(R)res=mergeRemote(R)}}}
-    const body=JSON.stringify({app:'fuel-log',v:2,saved:new Date().toISOString(),goals:S.goals,foods:S.foods,days:S.days,weights:S.weights,mt:S.mt});
+    const body=JSON.stringify({app:'fuel-log',v:2,saved:new Date().toISOString(),goals:S.goals,foods:S.foods,days:S.days,weights:S.weights,train:S.train,mt:S.mt});
     if(!id){const r=await ghFetch('/gists',{method:'POST',body:JSON.stringify({description:GDESC,public:false,files:{[GFILE]:{content:body}}})});if(!r.ok)throw r;ls('fuel-gistid',(await r.json()).id)}
     else if(res.localNewer){const r=await ghFetch('/gists/'+id,{method:'PATCH',body:JSON.stringify({files:{[GFILE]:{content:body}}})});if(!r.ok)throw r}
     ls('fuel-lastsync',String(Date.now()));SY.msg='';if(res.changed)render();
@@ -289,7 +292,9 @@ function logFood(food,qty,meal,date,amt,unit,pg){
 function render(){
   document.querySelectorAll('.tab[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.tab));
   $('#note').innerHTML=(S.note?`<div class="warn">${esc(S.note)}</div>`:'')+(S.local&&S.ready&&!ls('fuel-ghtoken')&&(S.foods.length||Object.keys(S.days).length)&&(()=>{let l='';try{l=localStorage.getItem('fuel-lastbackup')||''}catch(e){}return !l||l<addD(today(),-14)})()?`<div class="warn">Your log lives on this device only. <button class="linkb" data-act="goSync">Turn on sync</button> or <button class="linkb" data-act="backup">save a backup</button>.</div>`:'');
+  document.body.classList.remove('tlive');if(window.TR)$('#note').insertAdjacentHTML('beforeend',TR.banner());
   if(!S.ready){$('#top').innerHTML='<h1>Fuel Log</h1>';return}
+  if(S.tab==='train'){if(window.TR)return TR.render();S.tab='today'}
   ({today:rToday,foods:rFoods,history:rHist,goals:rGoals})[S.tab]();
 }
 /* ---------- exercise ---------- */
@@ -961,7 +966,7 @@ async function runOffSearch(q){
 }
 /* ---------- backup ---------- */
 function exportData(){
-  const blob=new Blob([JSON.stringify({app:'fuel-log',v:1,exported:new Date().toISOString(),goals:S.goals,foods:S.foods,days:S.days,weights:S.weights})],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({app:'fuel-log',v:1,exported:new Date().toISOString(),goals:S.goals,foods:S.foods,days:S.days,weights:S.weights,train:S.train})],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`fuel-log-backup-${today()}.json`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
   try{localStorage.setItem('fuel-lastbackup',today())}catch(e){}
 }
@@ -972,7 +977,8 @@ function importData(text){
   Object.entries(o.days||{}).forEach(([d,v])=>{if(!/^\d{4}-\d\d-\d\d$/.test(d)||!v||!Array.isArray(v.entries))return;const ids=new Set(entries(d).map(e=>e.id));S.days[d]={date:d,entries:[...entries(d),...v.entries.filter(e=>e&&!ids.has(e.id))]}});
   if(o.goals)S.goals={...DEF,...o.goals};
   if(o.weights&&typeof o.weights==='object')Object.entries(o.weights).forEach(([d,v])=>{if(/^\d{4}-\d\d-\d\d$/.test(d)&&num(v))S.weights[d]=num(v)});
-  Object.entries(o.days||{}).forEach(([d,v])=>{if(v&&v.train&&S.days[d])S.days[d].train=true});
+  Object.entries(o.days||{}).forEach(([d,v])=>{if(v&&v.train&&S.days[d])S.days[d].train=true;if(v&&Array.isArray(v.ex)&&S.days[d]){const xs=S.days[d].ex||[],ids=new Set(xs.map(x=>x.id));S.days[d].ex=[...xs,...v.ex.filter(x=>x&&!ids.has(x.id))]}});
+  if(o.train&&typeof o.train==='object')['progs','logs','cx'].forEach(k=>Object.assign(S.train[k],o.train[k]||{}));
   saveLocal();render();return `Imported ${(o.foods||[]).length} foods and ${Object.keys(o.days||{}).length} days.`;
 }
 
@@ -1126,10 +1132,11 @@ document.addEventListener('mouseup',e=>{if(!M)return;const m=M;M=null;if(!m.move
   go(m.sl,Math.abs(dx)>40?m.i+(dx<0?1:-1):m.i);const stop=ev=>{ev.stopPropagation();ev.preventDefault()};document.addEventListener('click',stop,{capture:true,once:true});setTimeout(()=>document.removeEventListener('click',stop,{capture:true}),50)});
 document.addEventListener('click',e=>{const d=e.target.closest&&e.target.closest('.dots i');if(!d)return;const sl=$('#slides');if(sl)go(sl,[...d.parentNode.children].indexOf(d))});}
 /* ---------- start ---------- */
+window.FL={get S(){return S},esc,num,r1,R,fmt,today,ymd,pd,addD,nid,saveLocal,render,openSheet,closeSheet,toast,curLb,exOf,setEx,get ctx(){return ctx},set ctx(v){ctx=v}};
 S.local=true;S.ready=true;loadLocal();render();syncNow();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 // Updates: check for a new version whenever the app is opened or brought back, and reload once it's ready.
-const APPV='45';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
+const APPV='46';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const had=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
