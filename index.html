@@ -103,7 +103,8 @@ h1{font-size:28px;line-height:1.1}h2{font-size:20px}
 .tab{border:0;background:none;padding:6px 0;font-size:12px;color:var(--mute);cursor:pointer;display:grid;justify-items:center;gap:2px;min-height:50px}
 .tab svg{width:24px;height:24px}
 .seg{display:flex;gap:4px;background:var(--track);border-radius:12px;padding:4px;margin-top:10px}.seg button{flex:1;border:0;background:none;border-radius:9px;padding:8px 6px;font-weight:600;font-size:14px;color:var(--mute);cursor:pointer}.seg button.on{background:var(--field);color:var(--fieldInk);box-shadow:0 1px 3px rgba(0,0,0,.15)}
-#seg:empty{display:none}.tab.on{color:var(--ink);font-weight:600}
+#seg:empty{display:none}#top:empty{display:none}#seg:not(:empty)+#top:empty+#note:empty+#main{margin-top:10px}
+.subseg{display:flex;gap:8px;margin:12px 0 4px;overflow-x:auto;scrollbar-width:none}.subseg .chip{cursor:pointer;color:var(--mute);font-weight:600;padding:8px 14px}.subseg .chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.tab.on{color:var(--ink);font-weight:600}
 .scanb{width:62px;height:62px;border-radius:50%;background:var(--field);color:var(--lime);border:4px solid var(--card);margin:-26px auto 0;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 .scanb svg{width:28px;height:28px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:14px}
@@ -291,6 +292,7 @@ function logFood(food,qty,meal,date,amt,unit,pg){
 }
 
 /* ---------- render ---------- */
+const subSeg=(items,cur,attr)=>`<div class="subseg">${items.map(([k,l])=>`<button class="chip${k===cur?' on':''}" data-${attr}="${k}" aria-pressed="${k===cur}">${l}</button>`).join('')}</div>`;
 const SEC={today:'diet',foods:'diet',train:'train',history:'progress',tprog:'progress',goals:'progress',settings:'settings'};
 const segH=(items,cur,attr='tab')=>`<div class="seg" role="tablist">${items.map(([k,l])=>`<button role="tab" aria-selected="${k===cur}" class="${k===cur?'on':''}" data-${attr}="${k}">${l}</button>`).join('')}</div>`;
 function render(){
@@ -490,20 +492,21 @@ function drawProgress(){
   const both=()=>{d1();d2()};if(window.wro)wro.disconnect();window.wro=new ResizeObserver(both);[s,s2].forEach(e=>e&&wro.observe(e));
 }
 function rHist(){
-  $('#top').innerHTML='<h1>Progress</h1>';
+  $('#top').innerHTML='';
   const days=[];for(let i=13;i>=0;i--)days.push(addD(today(),-i));
   const g=S.goals,cals=days.map(d=>totals(d).cal),mx=Math.max(g.cal*1.25,...cals,...days.map(d=>g.cal+exTotal(d)))||1;
   const logged=d=>entries(d).length>0;
   const avg=(n)=>{const ds=[];for(let i=0;i<n;i++){const d=addD(today(),-i);if(logged(d))ds.push(totals(d))}const a={};N.forEach(k=>a[k]=ds.length?ds.reduce((s,t)=>s+t[k],0)/ds.length:0);return[a,ds.length]};
   const[a7,n7]=avg(7),[a30,n30]=avg(30);
-  $('#main').innerHTML=progressCard()+`<div class="card"><h2>Calories, last 14 days</h2><p class="note">Bars are food eaten. The striped cap is extra room earned by exercise on top of your ${fmt(g.cal)} kcal goal. A bar turns red when it goes over goal plus exercise.</p>
+  const sub=S.psub||'trend',calH=`<div class="card"><h2>Calories, last 14 days</h2><p class="note">Bars are food eaten. The striped cap is extra room earned by exercise on top of your ${fmt(g.cal)} kcal goal. A bar turns red when it goes over goal plus exercise.</p>
   <div class="hist">${days.map((d,i)=>{const ex=exTotal(d);return `<div class="col" title="${esc(d)}: ${fmt(cals[i])} kcal eaten${ex?`, ${fmt(ex)} burned`:''}">${ex?`<b class="exs" style="bottom:${g.cal/mx*100}%;height:${ex/mx*100}%"></b>`:''}<i class="${!logged(d)?'none':cals[i]>effGoals(d).cal?'over':''}" style="height:${cals[i]/mx*100}%"></i></div>`}).join('')}
   <div class="goal" style="bottom:${g.cal/mx*100}%"><span>goal</span></div></div>
   <div class="dl">${days.map(d=>`<span>${pd(d).toLocaleDateString(undefined,{weekday:'narrow'})}<br>${pd(d).getDate()}</span>`).join('')}</div></div>
   <div class="card"><h2>Daily averages</h2><p class="note">Only days with something logged count.</p>
   <table><thead><tr><th></th><th>7 days</th><th>30 days</th><th>Goal</th></tr></thead><tbody>
   ${N.map(k=>`<tr><td>${LBL[k]}</td><td>${n7?fmt(a7[k]):'–'}</td><td>${n30?fmt(a30[k]):'–'}</td><td>${fmt(g[k])} ${U[k]}</td></tr>`).join('')}
-  <tr><td>Days logged</td><td>${n7}</td><td>${n30}</td><td></td></tr></tbody></table></div>${weightCard()}`;
+  <tr><td>Days logged</td><td>${n7}</td><td>${n30}</td><td></td></tr></tbody></table></div>`;
+  $('#main').innerHTML=subSeg([['trend','Trend'],['cal','Calories'],['weight','Weight']],sub,'psub')+(sub==='cal'?calH:sub==='weight'?weightCard():progressCard());
   drawProgress();
 }
 function weightCard(){
@@ -544,7 +547,7 @@ function rSettings(){
   <p class="note" style="text-align:center;margin:14px 0 0">Fuel Log version ${APPV}</p>`;
 }
 function rGoals(){
-  $('#top').innerHTML='<h1>Goals</h1>';
+  $('#top').innerHTML='';
   const g=S.goals;
   $('#main').innerHTML=`<form class="card" id="gform"><div class="grid2">${N.map(k=>`<label class="f">${LBL[k]} (${U[k]})<input inputmode="decimal" name="${k}" value="${esc(g[k])}"></label>`).join('')}</div>
   <h2 style="margin-top:18px">Weight</h2><div class="grid2" style="margin-top:8px"><label class="f">Starting weight (lb)<input inputmode="decimal" name="startW" value="${esc(g.startW||'')}"></label><label class="f">Goal weight (lb)<input inputmode="decimal" name="goalW" value="${esc(g.goalW||'')}"></label></div>
@@ -1029,6 +1032,7 @@ document.addEventListener('click',e=>{
   if(b.hasAttribute('data-close')&&ctx.back){const f=ctx.back;ctx.back=null;return f()}
   if(b.hasAttribute('data-close')||b===$('#scrim'))return closeSheet();
   if(b.dataset.sec){const k=b.dataset.sec;S.tab=k==='diet'?'today':k==='progress'?'history':k;if(k==='diet')S.date=today();if(k==='train'&&window.TR)TR.home();render();scrollTo(0,0);return}
+  if(b.dataset.psub){S.psub=b.dataset.psub;return render()}
   if(b.dataset.tab){S.tab=b.dataset.tab;if(S.tab==='today')S.date=S.date||today();render();scrollTo(0,0);return}
   if(b.id==='scanTab'){ctx={meal:defMeal()};return openScanner()}
   if(b.id==='prev'){S.date=addD(S.date,-1);return render()}
