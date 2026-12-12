@@ -122,9 +122,10 @@ function render() {
   ensureSeed();
   if (V === 'live' && !LW) V = 'home';
   document.body.classList.toggle('tlive', V === 'live');
-  const sg = $('#seg'); if (sg) sg.innerHTML = V === 'live' || V === 'edit' ? '' : `<div class="seg" role="tablist">${[['home', 'Workout'], ['progs', 'Programs'], ['lib', 'Exercises'], ['hist', 'History']].map(([k, l]) => `<button role="tab" aria-selected="${k === V}" class="${k === V ? 'on' : ''}" data-t="${k}">${l}</button>`).join('')}</div>`;
+  const sg = $('#seg'); if (sg) sg.innerHTML = V === 'live' || V === 'edit' ? '' : `<div class="seg five" role="tablist">${[['home', 'Workout'], ['plan', 'Plan'], ['progs', 'Programs'], ['lib', 'Exercises'], ['hist', 'History']].map(([k, l]) => `<button role="tab" aria-selected="${k === V}" class="${k === V ? 'on' : ''}" data-t="${k}">${l}</button>`).join('')}</div>`;
   if (V === 'edit' && !PE) V = 'progs';
-  ({ home: rHome, live: rLive, lib: rLib, hist: rHist, progs: rProgs, edit: rEdit })[V]();
+  ({ home: rHome, live: rLive, lib: rLib, hist: rHist, progs: rProgs, edit: rEdit, plan: rPlan })[V]();
+  if (V !== 'live' && V !== 'edit') checkAwards();
 }
 function banner() {
   const bar = $('#tbar'); if (bar && !(F.S.tab === 'train' && V === 'live')) bar.remove();
@@ -135,6 +136,7 @@ function rHome() {
   const P = activeProg(), t = T(), ls = logsSorted();
   $('#top').innerHTML = '<h1>Train</h1>';
   let h = '';
+  if (!LW) h += todayPlanCard();
   if (LW) h += `<div class="card tnext"><h2>${esc(LW.name)}</h2><p class="note">In progress · ${durTxt(elapsed())} · ${allSets().filter(o => o.s.done).length} sets done</p><div class="btns"><button class="btn" data-t="resume">Resume workout</button></div></div>`;
   if (P) {
     const di = Math.min(P.next || 0, P.days.length - 1), day = P.days[di];
@@ -449,6 +451,7 @@ document.addEventListener('click', e => {
   if (a === 'delcx') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete'; return; } delete T().cx[b.dataset.id.slice(2)]; save(); F.closeSheet(); return render(); }
   if (a === 'pick') return pick(b.dataset.id);
   if (a === 'progs') { V = 'progs'; render(); return scrollTo(0, 0); }
+  if (a === 'plan') { V = 'plan'; render(); return scrollTo(0, 0); }
   if (a === 'pnew') return templateSheet();
   if (a === 'ptpl') return openEditor(newProgram(b.dataset.v), true);
   if (a === 'pact') { T().set.active = b.dataset.id; save(); F.toast('Active program changed'); return render(); }
@@ -653,7 +656,7 @@ async function stravaImport(manual) {
     });
     SV.put({ ...SV.get(), last: Date.now(), lastAct: newest });
     SV.msg = n ? `Imported ${n} new activit${n === 1 ? 'y' : 'ies'}.` : 'Up to date.';
-    if (n) { save(); F.render(); }
+    if (n) { save(); F.render(); checkAwards(); }
   } catch (e) { SV.msg = e.message || 'Could not reach Strava.'; }
   SV.busy = false; updStrava();
 }
@@ -706,6 +709,155 @@ window.addEventListener('message', e => { if (e.origin !== location.origin || !e
 window.addEventListener('storage', e => { if (e.key === 'fuel-strava' || e.key === 'fuel-strava-code') stravaCheckBack(); });
 window.addEventListener('focus', () => stravaCheckBack());
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { stravaCheckBack(); stravaImport(false); } });
+
+/* ---------- Plan: month calendar around your shifts, monthly goal and medals ---------- */
+// Race plan weeks run Mon to Sun from Dec 7 2026. Long runs per week, then race week.
+const RACE = { start: '2026-12-07', date: '2027-02-06', long: [6, 7, 6, 8, 9, 7, 10, 7],
+  qual: ['3 mi easy + 6 strides', '1 mi easy, 1.5 mi tempo, 1 mi easy', '3 mi easy + 6 strides (easy week)', '1 mi easy, 2 mi tempo, 1 mi easy', '1 mi easy, 2.5 mi tempo, 1 mi easy', '3 mi easy + 6 strides (easy week)', '1 mi easy, 3 mi tempo, 1 mi easy', '1 mi easy, 1.5 mi tempo, 1 mi easy (taper)'] };
+const PT = { L: 'Long run', A: 'Lift A + easy jog', B: 'Quality run + Lift B', E: 'Easy run (optional)', R: 'Rest', X: 'Race day', S: 'Shakeout run', W: 'Work' };
+const PS = { L: 'Long', A: 'Lift A', B: 'Run+B', E: 'Easy', R: '', X: 'RACE', S: 'Shake' };
+const PL = () => { const t = T(); const p = t.set.plan ||= {}; p.work ||= {}; p.ov ||= {}; p.aw ||= {}; p.wk ||= {}; return p; };
+const monOf2 = d => addD(d, -((pd(d).getDay() + 6) % 7));
+const wkIdx = mon => Math.round((pd(mon) - pd(RACE.start)) / 864e5 / 7);
+function weekInfo(mon) {
+  const i = wkIdx(mon);
+  if (i >= 0 && i < RACE.long.length) return { i, long: RACE.long[i], qual: RACE.qual[i], race: false };
+  if (i === RACE.long.length) return { i, long: 0, qual: '', race: true };
+  return { i, long: i < 0 ? 6 : 6, qual: '1 mi easy, 2 mi tempo, 1 mi easy', race: false, off: true };
+}
+function detail(k, w) {
+  if (k === 'L') return `${w.long} mi easy, 11:00 to 12:00 per mile`;
+  if (k === 'A') return 'Full Body A, then a 2 to 3 mi easy jog (or jog first)';
+  if (k === 'B') return `Run first: ${w.qual}. Tempo pace 9:30 to 9:50. Then Full Body B.`;
+  if (k === 'E') return '2 to 3 mi easy, only if you feel fresh';
+  if (k === 'X') return 'Half marathon. Start at 10:30 to 10:45 per mile and hold it.';
+  if (k === 'S') return '2 mi very easy + 4 short strides';
+  if (k === 'R') return 'Rest, walk or stretch';
+  return '';
+}
+const planCache = new Map();
+function planWeek(mon) {
+  const p = PL(), w = weekInfo(mon), days = Array.from({ length: 7 }, (_, j) => addD(mon, j));
+  const key = mon + JSON.stringify(days.map(d => [p.work[d] || 0, p.ov[d] || ''])); if (planCache.has(key)) return planCache.get(key);
+  const out = {};
+  days.forEach(d => { out[d] = p.work[d] ? 'W' : null; if (p.ov[d]) out[d] = p.ov[d]; });
+  if (w.race) {
+    const race = days.includes(RACE.date) ? RACE.date : null; if (race) out[race] = 'X';
+    const free = days.filter(d => out[d] === null);
+    const pre = race ? addD(race, -1) : null; if (pre && out[pre] === null) out[pre] = 'S';
+    const early = free.find(d => out[d] === null && (!race || d <= addD(race, -4))); if (early) out[early] = 'A';
+    const mid = free.find(d => out[d] === null && (!race || (d > addD(race, -4) && d < addD(race, -1)))); if (mid) out[mid] = 'E';
+    days.forEach(d => { if (out[d] === null) out[d] = 'R'; });
+  } else {
+    const need = ['L', 'B', 'A'].filter(k => !days.some(d => out[d] === k)), free = days.filter(d => out[d] === null);
+    const at = Object.fromEntries(days.filter(d => out[d] && out[d] !== 'W').map(d => [d, out[d]]));
+    let best = null;
+    const score = m => { let s = 0; const ty = d => m[d] || at[d];
+      days.forEach((d, j) => { const a = ty(d), b = j < 6 ? ty(days[j + 1]) : null;
+        if (a === 'B' && b === 'L') s += 10; if (a === 'L' && b === 'B') s += 6; if (a === 'L' && b === 'A') s += 1; if (a && b && 'AB'.includes(a) && 'AB'.includes(b)) s += 2; if (a === 'A' && b === 'L') s += 1; });
+      need.forEach(k => { if (!Object.values(m).includes(k)) s += { L: 30, B: 25, A: 20 }[k]; });
+      Object.entries(m).forEach(([d, k]) => { if (k === 'L') s += (6 - days.indexOf(d)) * .05; });
+      return s; };
+    const rec = (i, m, used) => { if (i === free.length) { const s = score(m); if (!best || s < best.s) best = { s, m: { ...m } }; return; }
+      rec(i + 1, m, used); need.forEach(k => { if (used.has(k)) return; m[free[i]] = k; used.add(k); rec(i + 1, m, used); used.delete(k); delete m[free[i]]; }); };
+    rec(0, {}, new Set());
+    Object.assign(out, best ? best.m : {});
+    const L = days.find(d => out[d] === 'L'); let e = 0;
+    days.forEach(d => { if (out[d] !== null) return; const near = L && (d === addD(L, -1) || d === addD(L, 1)); if (!near && e < 1) { out[d] = 'E'; e++; } else out[d] = 'R'; });
+  }
+  const res = { w, out, days }; planCache.set(key, res); return res;
+}
+// what you actually did, per week: runs from Today's exercise (typed or Strava), lifts from Train logs
+function weekDone(mon) {
+  const { w, out, days } = planWeek(mon), end = addD(mon, 6), D = F.S.days || {};
+  const rs = []; days.forEach(d => ((D[d] || {}).ex || []).forEach(x => { if (x.act === 'run' && num(x.mi) > 0) rs.push({ d, mi: num(x.mi) }); }));
+  const lifts = Object.values(T().logs).filter(l => l.date >= mon && l.date <= end).sort((a, b) => a.date < b.date ? -1 : 1);
+  const done = {}, plan = days.filter(d => 'LABX'.includes(out[d] || '-'));
+  const longest = rs.slice().sort((a, b) => b.mi - a.mi)[0];
+  const Ld = plan.find(d => out[d] === 'L'); if (Ld && longest && longest.mi >= w.long * .8) done[Ld] = longest.d;
+  const Xd = plan.find(d => out[d] === 'X'); if (Xd && rs.some(r => r.d === Xd && r.mi >= 10)) done[Xd] = Xd;
+  const liftDays = plan.filter(d => out[d] === 'A' || out[d] === 'B'); lifts.slice(0, liftDays.length).forEach((l, i) => { done[liftDays[i]] = l.date; });
+  return { done, plan, out, w };
+}
+function monthStats(ym) {
+  const first = ym + '-01', nx = pd(first); nx.setMonth(nx.getMonth() + 1); const last = addD(F.ymd(nx), -1);
+  let plan = 0, done = 0, mon = monOf2(first); const doneDays = {};
+  while (mon <= last) { const r = weekDone(mon); r.plan.forEach(d => { if (d < first || d > last) return; plan++; if (r.done[d]) { done++; doneDays[d] = 1; } }); mon = addD(mon, 7); }
+  return { plan, done, doneDays, first, last };
+}
+const MEDALS = [{ k: 3, at: 1, n: 'Gold', c: '#f5c542' }, { k: 2, at: .8, n: 'Silver', c: '#c7d0dc' }, { k: 1, at: .6, n: 'Bronze', c: '#d08a4e' }];
+const medalOf = st => st.plan ? MEDALS.find(m => st.done / st.plan >= m.at - 1e-9) || null : null;
+const medalSvg = (m, sz = 44) => `<svg width="${sz}" height="${sz}" viewBox="0 0 48 48" aria-hidden="true"><path d="M15 3h7l4 13h-7zM33 3h-7l-4 13h7z" fill="${m ? '#4a62d8' : 'var(--line)'}"/><circle cx="24" cy="30" r="15" fill="${m ? m.c : 'var(--track)'}" stroke="${m ? 'rgba(0,0,0,.18)' : 'var(--line)'}" stroke-width="2"/><path d="M24 21l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" fill="${m ? 'rgba(255,255,255,.85)' : 'var(--line)'}"/></svg>`;
+let PM = null, PMARK = false;
+function rPlan() {
+  const p = PL(), ym = PM || today().slice(0, 7), st = monthStats(ym), m = medalOf(st), pct = st.plan ? st.done / st.plan : 0;
+  const nextM = MEDALS.slice().reverse().find(x => pct < x.at - 1e-9), need = nextM ? Math.ceil(nextM.at * st.plan - st.done - 1e-9) : 0;
+  $('#top').innerHTML = '<h1>Plan</h1>';
+  const T0 = today(), monthName = pd(ym + '-01').toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  let h = `<div class="card plgoal"><div class="plring">${ringSvg(pct)}<b>${st.done}<small>/${st.plan}</small></b></div><div class="plg"><small class="eyebrow">${esc(monthName)} goal</small><h2>${st.done >= st.plan && st.plan ? 'Perfect month!' : `${st.plan - st.done} session${st.plan - st.done === 1 ? '' : 's'} to go`}</h2>
+    <p class="note">${m ? `${m.n} medal earned. ` : ''}${nextM ? `${need} more for ${nextM.n}.` : 'Every planned session done.'}</p><div class="plmed">${MEDALS.slice().reverse().map(x => `<span class="${m && m.k >= x.k ? 'on' : ''}" title="${x.n}">${medalSvg(m && m.k >= x.k ? x : null, 30)}</span>`).join('')}</div></div></div>`;
+  // calendar
+  const first = ym + '-01', start = monOf2(first), lastD = st.last, weeks = [];
+  for (let mon = start; mon <= lastD; mon = addD(mon, 7)) weeks.push(mon);
+  h += `<div class="card"><div class="plnav"><button class="btn alt sm" data-pl="prev" aria-label="Previous month">‹</button><b>${esc(monthName)}</b><button class="btn alt sm" data-pl="next" aria-label="Next month">›</button></div>
+    <div class="btns"><button class="btn ${PMARK ? '' : 'alt'}" data-pl="mark">${PMARK ? 'Done marking shifts' : 'Mark my shifts'}</button></div>
+    ${PMARK ? '<p class="note">Tap each day you work. Sessions move to your days off as you go.</p>' : ''}
+    <div class="cal"><div class="cdh">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<span>${x}</span>`).join('')}</div>
+    ${weeks.map(mon => { const r = weekDone(mon); return `<div class="cwk">${Array.from({ length: 7 }, (_, j) => { const d = addD(mon, j), k = r.out[d], inM = d.slice(0, 7) === ym, dn = r.done[d];
+      return `<button class="cd${inM ? '' : ' om'}${d === T0 ? ' td' : ''}${k === 'W' ? ' wk' : ''}${dn ? ' dn' : ''} k${k}" data-pl="day" data-d="${d}"><i>${+d.slice(8)}</i>${k === 'W' ? '<em>Work</em>' : PS[k] ? `<em>${PS[k]}</em>` : ''}${dn ? '<s>✓</s>' : ''}${p.ov[d] && k !== 'W' ? '<u></u>' : ''}</button>`; }).join('')}</div>`; }).join('')}</div>
+    <p class="note pllg"><span class="kL">Long run</span> <span class="kA">Lift A + jog</span> <span class="kB">Quality run + Lift B</span> <span class="kE">Easy, optional</span></p></div>`;
+  // this week list
+  const mon0 = monOf2(T0), r0 = weekDone(mon0);
+  h += `<div class="card"><h2>This week${r0.w.race ? ': race week' : r0.w.i >= 0 && r0.w.i < 8 ? ` (week ${r0.w.i + 1} of 9)` : ''}</h2><div class="list">${Array.from({ length: 7 }, (_, j) => addD(mon0, j)).map(d => { const k = r0.out[d]; if (k === 'W' || k === 'R') return ''; return `<button class="item${d < T0 && !r0.done[d] && 'LABX'.includes(k) ? ' miss' : ''}" data-pl="day" data-d="${d}"><span class="t"><b>${r0.done[d] ? '✓ ' : ''}${esc(PT[k])}</b><small>${esc(pd(d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }))} · ${esc(detail(k, r0.w))}</small></span></button>`; }).join('') || '<p class="note">No sessions planned. Mark your shifts first.</p>'}</div></div>`;
+  // trophy shelf
+  const past = Object.entries(p.aw).filter(([k]) => k < ym || k === ym).sort().reverse().slice(0, 12);
+  if (past.length) h += `<div class="card"><h2>Medals</h2><div class="shelf">${past.map(([k, lv]) => { const x = MEDALS.find(q => q.k === lv); return `<div>${medalSvg(x, 44)}<small>${esc(pd(k + '-01').toLocaleDateString(undefined, { month: 'short', year: '2-digit' }))}</small></div>`; }).join('')}</div></div>`;
+  h += `<p class="note">Long runs, lifts and quality runs count toward the goal. Easy runs are a bonus. Runs come from Today's exercise or Strava, lifts from finished workouts. Bronze at 60%, Silver at 80%, Gold for every session.</p>`;
+  $('#main').innerHTML = h;
+}
+function ringSvg(f) { const r = 30, c = 2 * Math.PI * r; return `<svg viewBox="0 0 72 72" width="72" height="72"><circle cx="36" cy="36" r="${r}" fill="none" stroke="var(--track)" stroke-width="8"/><circle cx="36" cy="36" r="${r}" fill="none" stroke="var(--exc)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - Math.min(1, f))}" transform="rotate(-90 36 36)"/></svg>`; }
+function planDaySheet(d) {
+  const p = PL(), r = planWeek(monOf2(d)), k = r.out[d], w = r.w, dn = weekDone(monOf2(d)).done[d];
+  const opts = ['auto', 'L', 'A', 'B', 'E', 'R'];
+  F.openSheet(pd(d).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }), `
+    <div class="card" style="margin:0 0 12px"><b>${k === 'W' ? 'Work day' : esc(PT[k])}</b>${dn ? ' ✓ done' : ''}<p class="note">${k === 'W' ? 'Nothing planned. Sessions go on your days off.' : esc(detail(k, w))}</p></div>
+    <label class="tgl"><input type="checkbox" data-pl="work" data-d="${d}" ${p.work[d] ? 'checked' : ''}> I'm working this day</label>
+    ${p.work[d] ? '' : `<h3 class="sub">Session</h3><div class="minis">${opts.map(o => `<button class="chip${(p.ov[d] || 'auto') === o ? ' on' : ''}" data-pl="ov" data-d="${d}" data-v="${o}">${o === 'auto' ? 'Auto' : esc(PT[o])}</button>`).join('')}</div><p class="note">Auto lets the plan pick. If you choose a session, the rest of the week fits around it.</p>`}
+    ${(k === 'A' || k === 'B') && d === today() && !LW ? `<div class="btns"><button class="btn" data-pl="go" data-v="${k}">Start ${k === 'A' ? 'Full Body A' : 'Full Body B'}</button></div>` : ''}`);
+}
+// celebrate when a medal is first reached (or a full week is done)
+function confetti() {
+  const c = document.createElement('canvas'); c.className = 'confetti'; c.width = innerWidth * 2; c.height = innerHeight * 2; document.body.appendChild(c);
+  const g = c.getContext('2d'), cols = ['#f5c542', '#7ee0b5', '#8aa4ff', '#ff8fab', '#ffffff'], P = Array.from({ length: 140 }, () => ({ x: Math.random() * c.width, y: -Math.random() * c.height * .5, v: 4 + Math.random() * 6, a: Math.random() * 6, s: 8 + Math.random() * 10, c: cols[Math.floor(Math.random() * cols.length)] }));
+  const t0 = performance.now(); (function f(t) { g.clearRect(0, 0, c.width, c.height); P.forEach(q => { q.y += q.v; q.x += Math.sin(q.a += .05) * 2; g.fillStyle = q.c; g.save(); g.translate(q.x, q.y); g.rotate(q.a); g.fillRect(-q.s / 2, -q.s / 4, q.s, q.s / 2); g.restore(); }); if (t - t0 < 3500) requestAnimationFrame(f); else c.remove(); })(t0);
+}
+function checkAwards() {
+  if (!DB) return; const p = PL(), T0 = today(), ym = T0.slice(0, 7), st = monthStats(ym), m = medalOf(st);
+  const anyMarked = Object.keys(p.work).some(d => d.slice(0, 7) === ym); if (!anyMarked) return; // only once you've planned the month
+  if (m && (p.aw[ym] || 0) < m.k) {
+    p.aw[ym] = m.k; save(); confetti();
+    F.openSheet(`${m.n} medal!`, `<div style="text-align:center">${medalSvg(m, 120)}<h2>${m.k === 3 ? 'Perfect month' : m.n + ' for ' + esc(pd(ym + '-01').toLocaleDateString(undefined, { month: 'long' }))}</h2><p class="note">${st.done} of ${st.plan} planned sessions done${m.k < 3 ? `. ${Math.ceil(MEDALS[m.k === 2 ? 0 : 1].at * st.plan - st.done)} more for ${MEDALS[m.k === 2 ? 0 : 1].n}.` : '. Every single one.'}</p><div class="btns"><button class="btn" type="button" data-pl="close">Nice</button></div></div>`);
+    return;
+  }
+  const mon = monOf2(T0), r = weekDone(mon), all = r.plan.length && r.plan.every(d => r.done[d]);
+  if (all && !p.wk[mon]) { p.wk[mon] = 1; save(); confetti(); F.toast('Week complete. Every planned session done!'); }
+}
+function todayPlanCard() {
+  const p = PL(), T0 = today(); if (!Object.keys(p.work).length) return `<button class="card plcta" data-pl="open"><b>Plan your month</b><small>Mark your shifts and get long runs, lifts and quality runs placed on your days off.</small></button>`;
+  const r = weekDone(monOf2(T0)), k = r.out[T0], st = monthStats(T0.slice(0, 7));
+  return `<button class="card pltoday" data-pl="open"><small class="eyebrow">Today · ${st.done}/${st.plan} this month</small><b>${r.done[T0] ? '✓ ' : ''}${k === 'W' ? 'Work day. Rest up.' : esc(PT[k])}</b>${k !== 'W' ? `<small>${esc(detail(k, r.w))}</small>` : ''}</button>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-pl]'); if (!b) return; const a = b.dataset.pl, d = b.dataset.d, p = PL();
+  if (a === 'open') { F.S.tab = 'train'; V = 'plan'; F.render(); return scrollTo(0, 0); }
+  if (a === 'prev' || a === 'next') { const cur = pd((PM || today().slice(0, 7)) + '-15'); cur.setMonth(cur.getMonth() + (a === 'prev' ? -1 : 1)); PM = F.ymd(cur).slice(0, 7); return render(); }
+  if (a === 'mark') { PMARK = !PMARK; return render(); }
+  if (a === 'day') { if (PMARK) { if (p.work[d]) delete p.work[d]; else { p.work[d] = 1; delete p.ov[d]; } save(); return render(); } return planDaySheet(d); }
+  if (a === 'ov') { if (b.dataset.v === 'auto') delete p.ov[d]; else p.ov[d] = b.dataset.v; save(); planDaySheet(d); return render(); }
+  if (a === 'go') { F.closeSheet(); const P = activeProg(); if (P) { const i = P.days.findIndex(x => /\bB\b/.test(x.name) === (b.dataset.v === 'B')); const bt = document.createElement('button'); bt.dataset.t = 'start'; bt.dataset.d = String(Math.max(0, i)); document.body.appendChild(bt); bt.click(); bt.remove(); } return; }
+  if (a === 'close') { F.closeSheet(); return; }
+});
+document.addEventListener('change', e => { const b = e.target; if (!b.dataset || b.dataset.pl !== 'work') return; const p = PL(), d = b.dataset.d; if (b.checked) { p.work[d] = 1; delete p.ov[d]; } else delete p.work[d]; save(); planDaySheet(d); if (V === 'plan' && F.S.tab === 'train') render(); });
 
 /* ---------- Progress > Training ---------- */
 const paceTxt = m => { if (!(m > 0)) return '-'; const s = Math.round(m * 60); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -813,6 +965,21 @@ body.tlive .tabs{display:none}body.tlive .toast{bottom:calc(150px + env(safe-are
 #main select#pgLift{margin-bottom:6px}
 .phd{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.badge{background:var(--exc);color:#10142a;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;white-space:nowrap}.card.pon{border-color:var(--exc)}
 .dname{font-family:Outfit,Inter,sans-serif;font-size:18px;font-weight:700;border:0;background:none;padding:4px 0}.prow{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:2px 0;text-align:left;cursor:pointer;color:var(--ink);font-size:15px}.prow .nm{flex:1}.prow .sr{color:var(--mute);font-size:14px;white-space:nowrap}
+.seg.five button{font-size:13px;padding:8px 2px}
+.plgoal{display:flex;gap:16px;align-items:center}.plring{position:relative;width:72px;height:72px;flex:none}.plring b{position:absolute;inset:0;display:grid;place-items:center;font-size:20px;font-family:Outfit,Inter,sans-serif}.plring b small{font-size:12px;color:var(--mute);font-weight:500;position:absolute;top:44px}.plg h2{margin:2px 0}.plg .note{margin:2px 0 6px}.plmed{display:flex;gap:6px}.plmed span{opacity:.5}.plmed span.on{opacity:1}
+.plnav{display:flex;align-items:center;justify-content:space-between}.plnav b{font-size:17px}
+.cal{margin-top:10px}.cdh,.cwk{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.cdh span{text-align:center;font-size:12px;color:var(--mute);padding:2px 0}.cwk{margin-top:4px}
+.cd{position:relative;border:1px solid var(--line);background:var(--card);border-radius:10px;min-height:52px;padding:3px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--ink);cursor:pointer;font:inherit}
+.cd i{font-style:normal;font-size:12px;color:var(--mute)}.cd em{font-style:normal;font-size:10.5px;font-weight:700;line-height:1.1;text-align:center}.cd.om{opacity:.4}.cd.td{outline:2px solid var(--ink);outline-offset:-1px}
+.cd.wk{background:var(--track);border-color:transparent}.cd.wk em{color:var(--mute);font-weight:500}
+.cd.kL{background:color-mix(in srgb,var(--exc) 30%,var(--card))}.cd.kA{background:color-mix(in srgb,var(--fat) 28%,var(--card))}.cd.kB{background:color-mix(in srgb,var(--pro) 26%,var(--card))}.cd.kE em{color:var(--mute);font-weight:500}.cd.kX{background:var(--lime);color:#111}.cd.kX i{color:#111}
+.cd s{text-decoration:none;position:absolute;top:2px;right:4px;font-size:11px;font-weight:800;color:var(--ink)}.cd.dn{border-color:var(--ink)}.cd u{position:absolute;bottom:3px;width:4px;height:4px;border-radius:50%;background:var(--ink);opacity:.5}
+.pllg span{display:inline-block;margin:2px 8px 2px 0}.pllg span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}.pllg .kL::before{background:color-mix(in srgb,var(--exc) 30%,var(--card));border:1px solid var(--exc)}.pllg .kA::before{background:color-mix(in srgb,var(--fat) 28%,var(--card));border:1px solid var(--fat)}.pllg .kB::before{background:color-mix(in srgb,var(--pro) 26%,var(--card));border:1px solid var(--pro)}.pllg .kE::before{border:1px solid var(--line)}
+.item.miss b{color:var(--mute);text-decoration:line-through}
+.shelf{display:flex;flex-wrap:wrap;gap:12px}.shelf div{display:flex;flex-direction:column;align-items:center;font-size:12px;color:var(--mute)}
+.plcta,.pltoday{display:flex;flex-direction:column;gap:3px;text-align:left;width:100%;cursor:pointer;color:var(--ink);font:inherit}.plcta b,.pltoday b{font-size:17px}.plcta small,.pltoday small{color:var(--mute)}.pltoday{border-left:4px solid var(--exc)}
+.tgl{display:flex;gap:10px;align-items:center;font-weight:600;padding:6px 0}.tgl input{width:22px;height:22px}
+.confetti{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9999}
 @media(max-width:380px){.srow{grid-template-columns:40px 1fr 1fr 40px 42px;gap:6px}.topts .opt{font-size:13px}}`;
 document.head.appendChild(css);
 
