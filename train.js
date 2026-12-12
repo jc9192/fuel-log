@@ -620,9 +620,9 @@ function defaultItem(eid) { const x = ex(eid), mode = x.mode || 'r'; return I(ei
 // Your own Strava API app (Single User tier). Keys and tokens stay on this device (localStorage 'fuel-strava').
 const SV = { get: () => { try { return JSON.parse(localStorage.getItem('fuel-strava') || '{}'); } catch (e) { return {}; } }, put: o => { try { localStorage.setItem('fuel-strava', JSON.stringify(o)); } catch (e) {} }, msg: '', busy: false };
 const SAPI = 'https://www.strava.com';
-const REDIR = location.origin + location.pathname;
+const REDIR = location.origin + location.pathname, CBURL = new URL('strava.html', REDIR).href;
 const SPORT = { Run: 'run', TrailRun: 'run', VirtualRun: 'run', Walk: 'walk', Hike: 'hike', Ride: 'cycle', VirtualRide: 'cycle', EBikeRide: 'cycle', GravelRide: 'cycle', MountainBikeRide: 'cycle', Swim: 'swim', Rowing: 'row', Elliptical: 'ellip', Yoga: 'yoga' };
-function stravaAuthURL() { const s = SV.get(); return `${SAPI}/oauth/authorize?client_id=${encodeURIComponent(s.cid || '')}&response_type=code&redirect_uri=${encodeURIComponent(REDIR)}&approval_prompt=auto&scope=activity:read_all`; }
+function stravaAuthURL() { const s = SV.get(); return `${SAPI}/oauth/authorize?client_id=${encodeURIComponent(s.cid || '')}&response_type=code&redirect_uri=${encodeURIComponent(CBURL)}&approval_prompt=auto&scope=activity:read_all`; }
 async function stravaToken(body) {
   const s = SV.get(), r = await fetch(SAPI + '/oauth/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_id: s.cid, client_secret: s.sec, ...body }) });
   if (!r.ok) throw new Error(r.status === 400 || r.status === 401 ? 'Strava rejected the keys or the code. Check the Client ID and Secret, then connect again.' : 'Strava returned an error (' + r.status + ').');
@@ -685,11 +685,26 @@ document.addEventListener('submit', e => {
   if (e.target.id !== 'svForm') return; e.preventDefault();
   const cid = ($('#svId') || {}).value, sec = ($('#svSec') || {}).value;
   if (!cid || !sec || !/^\d+$/.test(cid.trim())) { SV.msg = 'Paste the Client ID (a number) and the Client Secret from strava.com/settings/api.'; return updStrava(); }
-  SV.put({ ...SV.get(), cid: cid.trim(), sec: sec.trim() }); SV.msg = 'Opening Strava…'; updStrava();
-  const m = $('#svmsg'); if (m) m.insertAdjacentHTML('beforeend', ` If nothing opens, <a href="${esc(stravaAuthURL())}" style="color:var(--lime);font-weight:600">tap here to open Strava</a>.`);
-  setTimeout(() => { location.assign(stravaAuthURL()); }, 50);
+  SV.put({ ...SV.get(), cid: cid.trim(), sec: sec.trim() }); SV.msg = 'Opening Strava… After you tap Authorize, close the Strava page to come back here.'; updStrava();
+  const url = stravaAuthURL(), w = window.open(url, '_blank');
+  if (!w) location.assign(url);
 });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') stravaImport(false); });
+// The Strava page (strava.html) either connects by itself or hands the code back here.
+async function stravaUseCode(code) {
+  try { localStorage.removeItem('fuel-strava-code'); } catch (e) {}
+  if (SV.get().rt || SV.busyCode) return; SV.busyCode = true;
+  try { F.S.tab = 'settings'; SV.msg = 'Connecting…'; F.render(); await stravaToken({ code, grant_type: 'authorization_code' }); SV.msg = ''; await stravaImport(true); } catch (e) { SV.msg = e.message; }
+  SV.busyCode = false; F.render();
+}
+function stravaCheckBack() {
+  if (SV.get().rt && /^Opening Strava/.test(SV.msg)) { SV.msg = ''; F.S.tab = 'settings'; F.render(); return stravaImport(true); }
+  let c = null; try { c = JSON.parse(localStorage.getItem('fuel-strava-code') || 'null'); } catch (e) {}
+  if (c && c.code && Date.now() - c.t < 10 * 60e3) return stravaUseCode(c.code);
+}
+window.addEventListener('message', e => { if (e.origin !== location.origin || !e.data) return; if (e.data.stravaCode) stravaUseCode(e.data.stravaCode); else if (e.data.stravaDone) stravaCheckBack(); });
+window.addEventListener('storage', e => { if (e.key === 'fuel-strava' || e.key === 'fuel-strava-code') stravaCheckBack(); });
+window.addEventListener('focus', () => stravaCheckBack());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { stravaCheckBack(); stravaImport(false); } });
 
 /* ---------- Progress > Training ---------- */
 const paceTxt = m => { if (!(m > 0)) return '-'; const s = Math.round(m * 60); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -802,5 +817,5 @@ document.head.appendChild(css);
 
 window.TR = { render, banner, progress, settingsCard, home: () => { V = LW ? 'live' : 'home'; } };
 if (LW) F.render(); // show the "workout in progress" banner after a reload
-stravaReturn().then(() => stravaImport(false));
+stravaReturn().then(() => { stravaCheckBack(); stravaImport(false); });
 })();
