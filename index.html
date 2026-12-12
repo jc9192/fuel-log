@@ -730,9 +730,10 @@ const restFood=(ch,it)=>{const[c,n,v,s,cal,fat,sat,na,carb,fib,sug,pro]=it;retur
 // restaurant menus inside the main search: "starbucks shaken espresso", "dunkin latte", or just "shaken espresso"
 let RALL=null;
 async function loadAllChains(){if(RALL)return RALL;const ix=await loadIdx();const cs=await Promise.all(ix.chains.map(c=>loadChain(c.id).catch(()=>null)));
-  RALL=cs.filter(Boolean).map(ch=>({ch,words:ch.name.toLowerCase().replace(/[^a-z0-9 ]/g,'').split(' ').filter(w=>w.length>2),items:ch.items.map(it=>({it,k:' '+(it[0]+' '+it[1]+' '+(it[2]||'')).toLowerCase().replace(/[^a-z0-9]+/g,' ')+' '}))}));return RALL}
+  RALL=cs.filter(Boolean).map(ch=>({ch,words:ch.name.toLowerCase().replace(/[^a-z0-9 ]/g,'').split(' ').filter(w=>w.length>2),items:ch.items.map(it=>({it,k:' '+fold(it[0]+' '+it[1]+' '+(it[2]||'')).toLowerCase().replace(/[^a-z0-9]+/g,' ')+' '}))}));return RALL}
+const fold=s=>String(s||'').replace(/[\u00C0-\u024F]/g,c=>c.normalize('NFD')[0]);
 async function restSearch(q,lim=25){
-  const all=await loadAllChains();let ws=q.toLowerCase().replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(Boolean);
+  const all=await loadAllChains();let ws=fold(q).toLowerCase().replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(Boolean);
   const named=all.filter(c=>c.words.some(w=>ws.includes(w)||ws.includes(w.replace(/s$/,''))));
   if(named.length)ws=ws.filter(w=>!named.some(c=>c.words.includes(w)||c.words.includes(w+'s')));
   if(!ws.length)return[];
@@ -761,8 +762,8 @@ async function openChain(id){
   }catch(e){openSheet('Restaurants','<div class="warn">Could not load that menu. Check your connection and try again.</div>')}
 }
 function fillChain(){
-  const ch=ctx.chain,q=($('#rq')&&$('#rq').value||'').toLowerCase().trim();let last='',h='';
-  const qw=q.split(/\s+/).filter(Boolean);const G=[],gi=new Map();ch.items.forEach(it=>{const hay=(it[0]+' '+it[1]+' '+it[2]).toLowerCase();if(qw.length&&!qw.every(w=>hay.includes(w)))return;const k=it[0]+'|'+it[1];if(!gi.has(k)){gi.set(k,G.length);G.push({cat:it[0],its:[]})}G[gi.get(k)].its.push(it)});
+  const ch=ctx.chain,q=fold($('#rq')&&$('#rq').value||'').toLowerCase().trim();let last='',h='';
+  const qw=q.split(/\s+/).filter(Boolean);const G=[],gi=new Map();ch.items.forEach(it=>{const hay=fold(it[0]+' '+it[1]+' '+it[2]).toLowerCase();if(qw.length&&!qw.every(w=>hay.includes(w)))return;const k=it[0]+'|'+it[1];if(!gi.has(k)){gi.set(k,G.length);G.push({cat:it[0],its:[]})}G[gi.get(k)].its.push(it)});
   ctx.rgroups=G.map(g=>restGroup(ch,g.its));
   G.forEach((g,i)=>{const f=ctx.rgroups[i];
     if(g.cat!==last){last=g.cat;h+=`<h3 style="font-size:15px;margin:16px 4px 4px;color:var(--mute)">${esc(last)}</h3>`}
@@ -914,7 +915,7 @@ const SING=w=>w.replace(/(ies)$/,'y').replace(/(oes|ches|shes|xes)$/,m=>m.slice(
 function rankScore(f,q){const q2=usdaQ(q);return q2!==q?Math.max(rankScore1(f,q),rankScore1(f,q2)):rankScore1(f,q)}
 function usdaQ(q){let ql=' '+q.toLowerCase().replace(/[^a-z0-9% ]+/g,' ')+' ';Object.entries(USDA_NAMES).forEach(([a,b])=>{ql=ql.replace(new RegExp(' '+a+' ','g'),' '+b+' ')});return ql.trim().replace(/\s+/g,' ')}
 function rankScore1(f,q){
-  const qw=q.toLowerCase().split(/[^a-z0-9ㄱ-힝]+/).filter(Boolean).map(SING),name=String(f.name||'').toLowerCase(),brand=String(f.brand||'').toLowerCase();
+  const qw=fold(q).toLowerCase().split(/[^a-z0-9ㄱ-힝]+/).filter(Boolean).map(SING),name=fold(f.name).toLowerCase(),brand=String(f.brand||'').toLowerCase();
   const nw=name.split(/[^a-z0-9ㄱ-힝]+/).filter(Boolean).map(SING),segs=name.split(','),hd=i=>(segs[i]||'').split(/[^a-z0-9ㄱ-힝]+/).filter(Boolean).map(SING);let hi=0;
   if(qw.length&&/^(fish|crustacean|mollusk|beverage|spice|nut|seed|cereal|cheese|lettuce)$/.test(hd(0).join(' '))&&hd(1)[0]===qw[0])hi=1;const head=hd(hi).join(' ');
   const bw=brand.split(/[^a-z0-9ㄱ-힝]+/).filter(Boolean).map(SING),hay=new Set([...nw,...bw]);
@@ -1128,7 +1129,7 @@ document.addEventListener('click',e=>{const d=e.target.closest&&e.target.closest
 S.local=true;S.ready=true;loadLocal();render();syncNow();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 // Updates: check for a new version whenever the app is opened or brought back, and reload once it's ready.
-const APPV='44';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
+const APPV='45';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const had=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
