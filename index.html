@@ -99,9 +99,11 @@ h1{font-size:28px;line-height:1.1}h2{font-size:20px}
 .empty{padding:4px 16px 14px;color:var(--mute);font-size:14px}
 .tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:5}
 .tabs .ver{position:absolute;right:10px;top:-17px;font-size:10px;line-height:14px;color:var(--mute);opacity:.8;pointer-events:none;font-variant-numeric:tabular-nums}
-.tabs .in{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));max-width:640px;width:100%;align-items:end}
+.tabs .in{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));max-width:640px;width:100%;align-items:end}
 .tab{border:0;background:none;padding:6px 0;font-size:12px;color:var(--mute);cursor:pointer;display:grid;justify-items:center;gap:2px;min-height:50px}
-.tab svg{width:24px;height:24px}.tab.on{color:var(--ink);font-weight:600}
+.tab svg{width:24px;height:24px}
+.seg{display:flex;gap:4px;background:var(--track);border-radius:12px;padding:4px;margin-top:10px}.seg button{flex:1;border:0;background:none;border-radius:9px;padding:8px 6px;font-weight:600;font-size:14px;color:var(--mute);cursor:pointer}.seg button.on{background:var(--field);color:var(--fieldInk);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+#seg:empty{display:none}.tab.on{color:var(--ink);font-weight:600}
 .scanb{width:62px;height:62px;border-radius:50%;background:var(--field);color:var(--lime);border:4px solid var(--card);margin:-26px auto 0;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 .scanb svg{width:28px;height:28px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:14px}
@@ -155,17 +157,17 @@ td:first-child,th:first-child{text-align:left}th{font-weight:500;color:var(--mut
 </head>
 <body>
 <div class="wrap">
+  <div id="seg"></div>
   <div class="top" id="top"></div>
   <div id="note"></div>
   <main id="main"><div class="spin" aria-label="Loading"></div></main>
 </div>
 <nav class="tabs"><span class="ver" id="ver"></span><div class="in">
-  <button class="tab" data-tab="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Today</button>
-  <button class="tab" data-tab="foods"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Foods</button>
+  <button class="tab" data-sec="diet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3v8M4 3v5a3 3 0 006 0V3M7 11v10M17 21V3c-2.5 1.5-4 4.5-4 8h4"/></svg>Diet</button>
+  <button class="tab" data-sec="train"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10v4M6.5 7.5v9M17.5 7.5v9M21 10v4M6.5 12h11"/></svg>Train</button>
   <button class="tab" id="scanTab" aria-label="Scan or snap a photo"><span class="scanb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg></span></button>
-  <button class="tab" data-tab="train"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10v4M6.5 7.5v9M17.5 7.5v9M21 10v4M6.5 12h11"/></svg>Train</button>
-  <button class="tab" data-tab="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 18l5-6 4 3 7-9"/><path d="M15 6h5v5"/></svg>Progress</button>
-  <button class="tab" data-tab="goals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Goals</button>
+  <button class="tab" data-sec="progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 18l5-6 4 3 7-9"/><path d="M15 6h5v5"/></svg>Progress</button>
+  <button class="tab" data-sec="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>Settings</button>
 </div></nav>
 <div id="shWrap"><div class="scrim" id="scrim"></div><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
 <input type="file" id="photo" accept="image/*" hidden>
@@ -289,13 +291,16 @@ function logFood(food,qty,meal,date,amt,unit,pg){
 }
 
 /* ---------- render ---------- */
+const SEC={today:'diet',foods:'diet',train:'train',history:'progress',goals:'progress',settings:'settings'};
+const segH=(items,cur,attr='tab')=>`<div class="seg" role="tablist">${items.map(([k,l])=>`<button role="tab" aria-selected="${k===cur}" class="${k===cur?'on':''}" data-${attr}="${k}">${l}</button>`).join('')}</div>`;
 function render(){
-  document.querySelectorAll('.tab[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.tab));
   $('#note').innerHTML=(S.note?`<div class="warn">${esc(S.note)}</div>`:'')+(S.local&&S.ready&&!ls('fuel-ghtoken')&&(S.foods.length||Object.keys(S.days).length)&&(()=>{let l='';try{l=localStorage.getItem('fuel-lastbackup')||''}catch(e){}return !l||l<addD(today(),-14)})()?`<div class="warn">Your log lives on this device only. <button class="linkb" data-act="goSync">Turn on sync</button> or <button class="linkb" data-act="backup">save a backup</button>.</div>`:'');
   document.body.classList.remove('tlive');if(window.TR)$('#note').insertAdjacentHTML('beforeend',TR.banner());
   if(!S.ready){$('#top').innerHTML='<h1>Fuel Log</h1>';return}
+  const sec=SEC[S.tab]||'diet';document.querySelectorAll('.tab[data-sec]').forEach(b=>b.classList.toggle('on',b.dataset.sec===sec));
+  $('#seg').innerHTML=sec==='diet'?segH([['today','Today'],['foods','My foods']],S.tab):sec==='progress'?segH([['history','Progress'],['goals','Goals']],S.tab):'';
   if(S.tab==='train'){if(window.TR)return TR.render();S.tab='today'}
-  ({today:rToday,foods:rFoods,history:rHist,goals:rGoals})[S.tab]();
+  ({today:rToday,foods:rFoods,history:rHist,goals:rGoals,settings:rSettings})[S.tab]();
 }
 /* ---------- exercise ---------- */
 // MET values from the Compendium of Physical Activities (2024). kcal = MET x kg x hours.
@@ -527,20 +532,23 @@ function drawWeight(){
   if(window.wro)wro.disconnect();window.wro=new ResizeObserver(draw);wro.observe(s);
 }
 function saveWeight(v,d){d=d||today();if(num(v))S.weights[d]=r1(num(v));else delete S.weights[d];saveLocal();render()}
-function rGoals(){
-  $('#top').innerHTML='<h1>Daily goals</h1>';
-  const g=S.goals;
-  $('#main').innerHTML=`<form class="card" id="gform"><div class="grid2">${N.map(k=>`<label class="f">${LBL[k]} (${U[k]})<input inputmode="decimal" name="${k}" value="${esc(g[k])}"></label>`).join('')}</div>
-  <h2 style="margin-top:18px">Weight</h2><div class="grid2" style="margin-top:8px"><label class="f">Starting weight (lb)<input inputmode="decimal" name="startW" value="${esc(g.startW||'')}"></label><label class="f">Goal weight (lb)<input inputmode="decimal" name="goalW" value="${esc(g.goalW||'')}"></label></div>
-  <p class="note" id="split"></p><div class="btns"><button class="btn">Save goals</button></div><p class="note" id="gsaved"></p></form>
-  <div class="card"><h2>Colors</h2><div class="pals">${PALS.map(([k,l])=>`<button type="button" class="pal ${(document.documentElement.dataset.pal||'midnight')===k?'on':''}" data-pal="${k}" aria-label="${l}"><span class="sw4" style="--a:${PALC[k][0]};--b:${PALC[k][1]};--c2:${PALC[k][2]};--d:${PALC[k][3]};--e:${PALC[k][4]}"><i></i><i></i><i></i><i></i></span>${l}</button>`).join('')}</div></div>
+function rSettings(){
+  $('#top').innerHTML='<h1>Settings</h1>';
+  $('#main').innerHTML=`<div class="card"><h2>Colors</h2><div class="pals">${PALS.map(([k,l])=>`<button type="button" class="pal ${(document.documentElement.dataset.pal||'midnight')===k?'on':''}" data-pal="${k}" aria-label="${l}"><span class="sw4" style="--a:${PALC[k][0]};--b:${PALC[k][1]};--c2:${PALC[k][2]};--d:${PALC[k][3]};--e:${PALC[k][4]}"><i></i><i></i><i></i><i></i></span>${l}</button>`).join('')}</div></div>
   <form class="card" id="keyForm"><h2>Food databases</h2><p class="note">Scans and searches check your own foods first, then Open Food Facts and the USDA database. USDA works with a shared key that runs out quickly. A free personal key from <a href="https://fdc.nal.usda.gov/api-key-signup" target="_blank" rel="noopener">fdc.nal.usda.gov</a> removes the limit.</p><label class="f" style="margin-top:10px">USDA API key<input id="usdaKey" autocomplete="off" value="${esc(usdaKey()==='DEMO_KEY'?'':usdaKey())}" placeholder="Using the shared key"></label><div class="btns"><button class="btn alt">Save key</button></div><p class="note" id="kmsg"></p></form>
   <form class="card" id="syncForm"><h2>Sync phone and laptop</h2><p class="note">Keeps every device you use in step through a secret gist (a hidden file) on your GitHub account. Use the same token on each device.</p>
   <p class="note"><a href="https://github.com/settings/tokens/new?scopes=gist&description=Fuel%20Log%20sync" target="_blank" rel="noopener">Make a token on GitHub</a>, with only the "gist" box ticked, then paste it here.</p>
   <label class="f" style="margin-top:10px">GitHub token<input id="ghTok" type="password" autocomplete="off" value="${esc(ls('fuel-ghtoken'))}" placeholder="ghp_…"></label>
   <div class="btns"><button class="btn">${ls('fuel-ghtoken')?'Save and sync now':'Turn on sync'}</button>${ls('fuel-ghtoken')?'<button class="btn alt" type="button" data-act="syncOff">Turn off</button>':''}</div><p class="note" id="symsg">${esc(syncText())}</p></form>
   <div class="card"><h2>Backup</h2><p class="note">Without sync, your log is stored on this device only. Save a backup file to iCloud Drive now and then, and restore it on a new phone. Restoring merges with what's here.</p><div class="btns"><button class="btn" type="button" data-act="backup">Save backup</button><button class="btn alt" type="button" data-act="restore">Restore</button></div><p class="note" id="bmsg"></p></div>
-  <p class="note" style="text-align:center;margin:14px 0 0">Fuel Log version ${APPV}</p>
+  <p class="note" style="text-align:center;margin:14px 0 0">Fuel Log version ${APPV}</p>`;
+}
+function rGoals(){
+  $('#top').innerHTML='<h1>Goals</h1>';
+  const g=S.goals;
+  $('#main').innerHTML=`<form class="card" id="gform"><div class="grid2">${N.map(k=>`<label class="f">${LBL[k]} (${U[k]})<input inputmode="decimal" name="${k}" value="${esc(g[k])}"></label>`).join('')}</div>
+  <h2 style="margin-top:18px">Weight</h2><div class="grid2" style="margin-top:8px"><label class="f">Starting weight (lb)<input inputmode="decimal" name="startW" value="${esc(g.startW||'')}"></label><label class="f">Goal weight (lb)<input inputmode="decimal" name="goalW" value="${esc(g.goalW||'')}"></label></div>
+  <p class="note" id="split"></p><div class="btns"><button class="btn">Save goals</button></div><p class="note" id="gsaved"></p></form>
   <div class="card"><h2>Tips</h2><p class="note">Protein, carbs and fat give 4, 4 and 9 kcal per gram, so the split line above shows whether your macro grams add up to your calorie goal. Sodium is in milligrams; the usual daily limit is 2,300 mg. For lowering cholesterol, the American Heart Association suggests keeping saturated fat to about 6% of calories, which is about 13 g on 2,000 kcal.</p></div>`;
   const upd=()=>{const f=new FormData($('#gform'));const p=num(f.get('protein'))*4,c=num(f.get('carbs'))*4,fa=num(f.get('fat'))*9,s=p+c+fa||1;
     $('#split').textContent=`Macros add up to ${fmt(p+c+fa)} kcal: ${R(p/s*100)}% protein, ${R(c/s*100)}% carbs, ${R(fa/s*100)}% fat.`};
@@ -1020,6 +1028,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button,[data-close]');if(!b)return;
   if(b.hasAttribute('data-close')&&ctx.back){const f=ctx.back;ctx.back=null;return f()}
   if(b.hasAttribute('data-close')||b===$('#scrim'))return closeSheet();
+  if(b.dataset.sec){const k=b.dataset.sec;S.tab=k==='diet'?'today':k==='progress'?'history':k;if(k==='diet')S.date=today();if(k==='train'&&window.TR)TR.home();render();scrollTo(0,0);return}
   if(b.dataset.tab){S.tab=b.dataset.tab;if(S.tab==='today')S.date=S.date||today();render();scrollTo(0,0);return}
   if(b.id==='scanTab'){ctx={meal:defMeal()};return openScanner()}
   if(b.id==='prev'){S.date=addD(S.date,-1);return render()}
@@ -1056,7 +1065,7 @@ document.addEventListener('click',e=>{
   if(a==='exAdd')return openEx();
   if(a==='exSave')return saveEx();
   if(a==='exDel'){const id=ctx.ex.id;closeSheet();return delExNow(id)}
-  if(a==='goSync'){S.tab='goals';render();setTimeout(()=>{const f=$('#syncForm');f&&f.scrollIntoView({behavior:'smooth',block:'start'})},50);return}
+  if(a==='goSync'){S.tab='settings';render();setTimeout(()=>{const f=$('#syncForm');f&&f.scrollIntoView({behavior:'smooth',block:'start'})},50);return}
   if(a==='syncOff'){ls('fuel-ghtoken','');ls('fuel-gistid','');ls('fuel-lastsync','');SY.msg='';return render()}
   if(a==='restore')return openSheet('Restore backup',`<p class="note">Pick a backup file, or paste the data you copied from the old claude.ai version.</p><div class="btns"><button class="btn" data-act="restoreFile">Choose backup file</button></div><label class="f" style="margin-top:14px">Or paste data<textarea id="pasteIn" rows="4"></textarea></label><div class="btns"><button class="btn alt" data-act="restorePaste">Import pasted data</button></div><p class="note" id="bmsg"></p>`);
   if(a==='restoreFile')return $('#restoreIn').click();
@@ -1096,7 +1105,7 @@ document.addEventListener('input',e=>{
   if(e.target.id==='fq'){S.fq=e.target.value;fillFoods()}
 });
 document.addEventListener('submit',e=>{
-  if(e.target.id==='syncForm'){e.preventDefault();const v=$('#ghTok').value.trim();if(v!==ls('fuel-ghtoken'))ls('fuel-gistid','');ls('fuel-ghtoken',v);SY.msg='';if(v){syncNow().then(()=>{if(S.tab==='goals')render()})}else render();return}
+  if(e.target.id==='syncForm'){e.preventDefault();const v=$('#ghTok').value.trim();if(v!==ls('fuel-ghtoken'))ls('fuel-gistid','');ls('fuel-ghtoken',v);SY.msg='';if(v){syncNow().then(()=>{if(S.tab==='settings')render()})}else render();return}
   if(e.target.id==='keyForm'){e.preventDefault();try{const v=$('#usdaKey').value.trim();v?localStorage.setItem('fuel-usdakey',v):localStorage.removeItem('fuel-usdakey')}catch(er){}$('#kmsg').textContent='Saved.';return}
   if(e.target.id==='codeForm'){e.preventDefault();const c=$('#codeIn').value;stopScan();return onCode(c)}
   if(e.target.id==='wform'){e.preventDefault();saveWeight($('#wIn').value);return}
@@ -1136,7 +1145,7 @@ window.FL={get S(){return S},esc,num,r1,R,fmt,today,ymd,pd,addD,nid,saveLocal,re
 S.local=true;S.ready=true;loadLocal();render();syncNow();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 // Updates: check for a new version whenever the app is opened or brought back, and reload once it's ready.
-const APPV='46';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
+const APPV='47';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const had=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
