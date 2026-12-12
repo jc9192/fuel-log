@@ -6,7 +6,7 @@ Runs politely: one request at a time with a pause, backing off on HTTP 429.
 """
 import json, os, re, sys, time, urllib.request, urllib.error
 from html.parser import HTMLParser
-from datetime import date
+from datetime import date, timedelta
 
 BASE = 'https://fastfoodnutrition.org'
 CHAINS = {'mcdonalds': "McDonald's", 'chick-fil-a': 'Chick-fil-A', 'taco-bell': 'Taco Bell', 'wendys': "Wendy's",
@@ -83,8 +83,14 @@ def parse_item(h):
             clean(num(s, 'sugarContent')), clean(float(pr.group(1))) if pr else None]
 
 
+UPDATED = {}
+
+
 def scrape(slug):
-    p = MenuParser(slug); p.feed(get('/' + slug))
+    page = get('/' + slug)
+    m = re.search(r'Updated:\s*(\d{1,2})/(\d{1,2})/(\d{4})', page)
+    if m: UPDATED[slug] = '%s-%02d-%02d' % (m.group(3), int(m.group(1)), int(m.group(2)))
+    p = MenuParser(slug); p.feed(page)
     rows = []
     for path, name, cat in p.items:
         if SKIPCAT.search(cat or ''): continue
@@ -137,8 +143,13 @@ def main():
         items.sort(key=lambda i: cats.index(i[0]))
         json.dump({'id': slug, 'name': label, 'items': items}, open(os.path.join(OUT, slug + '.json'), 'w'), separators=(',', ':'))
         old[slug] = {'id': slug, 'name': label, 'count': len(items)}
+        if slug in UPDATED: old[slug]['updated'] = UPDATED[slug]
+        elif slug in overrides: old[slug]['updated'] = 'official'
         print(' ', slug, len(items), 'items', flush=True)
     chains = [old[s] for s in CHAINS if s in old]
+    for c in chains:
+        if c.get('updated', 'official') != 'official' and c['updated'] < (date.today() - timedelta(days=365)).isoformat():
+            print('STALE SOURCE:', c['name'], 'last updated', c['updated'], flush=True)
     json.dump({'collected': date.today().strftime('%B %Y'),
                'source': "fastfoodnutrition.org (compiled from each chain's published nutrition info); In-N-Out from its official January 2026 guide",
                'chains': chains}, open(idx_path, 'w'), separators=(',', ':'))
