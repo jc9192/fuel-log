@@ -561,7 +561,11 @@ function rGoals(){
 }
 
 /* ---------- sheet ---------- */
-function openSheet(title,body,back){ctx.back=back||null;$('#sheet').classList.remove('typing');if(!/^Scan/.test(title))stopScan();$('#sheet').innerHTML=`<div class="sh"><h2>${esc(title)}</h2><button class="x" data-close aria-label="${back?'Back':'Close'}">${back?'‹':'×'}</button></div>${body}`;$('#shWrap').classList.add('open');document.body.style.overflow='hidden'}
+const SRCH='#aq,#offQ,#koQ,#rq,#iq,#fq';
+// Opening a food from a search sheet remembers the search, so the X becomes a back arrow to your results.
+function snapSheet(){const sh=$('#sheet'),prev=ctx.back,html=sh.innerHTML,cls=sh.className,top=sh.scrollTop,vals=[...sh.querySelectorAll('input[id],select[id]')].map(i=>[i.id,i.value]);
+  return()=>{sh.innerHTML=html;sh.className=cls;vals.forEach(([id,v])=>{const i=sh.querySelector('#'+CSS.escape(id));if(i)i.value=v});ctx.back=prev;$('#shWrap').classList.add('open');document.body.style.overflow='hidden';requestAnimationFrame(()=>{sh.scrollTop=top})}}
+function openSheet(title,body,back){if(!back&&$('#shWrap').classList.contains('open')&&$('#sheet').querySelector(SRCH)&&!/id="(aq|offQ|koQ|rq|iq|fq)"/.test(body))back=snapSheet();ctx.back=back||null;$('#sheet').classList.remove('typing');if(!/^Scan/.test(title))stopScan();$('#sheet').innerHTML=`<div class="sh"><h2>${esc(title)}</h2><button class="x" data-close aria-label="${back?'Back':'Close'}">${back?'‹':'×'}</button></div>${body}`;$('#shWrap').classList.add('open');document.body.style.overflow='hidden'}
 // Keep the sheet above the on-screen keyboard (iPhone shrinks the visual viewport, not the layout one).
 function fitSheet(){const vv=window.visualViewport,sh=$('#sheet');if(!vv||!sh)return;const kb=Math.max(0,innerHeight-vv.height-vv.offsetTop);
   sh.style.bottom=kb+'px';sh.style.maxHeight=Math.round((kb?vv.height-8:innerHeight*.9))+'px';if(kb&&document.activeElement&&sh.contains(document.activeElement))window.scrollTo(0,0)}
@@ -1150,7 +1154,7 @@ window.FL={get S(){return S},estKcal,esc,num,r1,R,fmt,today,ymd,pd,addD,nid,save
 S.local=true;S.ready=true;loadLocal();render();syncNow();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 // Updates: check for a new version whenever the app is opened or brought back, and reload once it's ready.
-const APPV='53';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
+const APPV='54';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const had=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
