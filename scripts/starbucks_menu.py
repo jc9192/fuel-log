@@ -98,8 +98,21 @@ def clean(v):
     return int(v) if isinstance(v, float) and v == int(v) else v
 
 
+def find_key(o, key):
+    if isinstance(o, dict):
+        if o.get(key): return o[key]
+        for v in o.values():
+            r = find_key(v, key)
+            if r: return r
+    elif isinstance(o, list):
+        for v in o:
+            r = find_key(v, key)
+            if r: return r
+    return None
+
+
 def serving(size):
-    s = size.get('servingSize') if isinstance(size, dict) else None
+    s = find_key(size, 'servingSize')
     if isinstance(s, dict):
         v = s.get('displayValue') or s.get('value')
         u = s.get('servingSizeUnitAbbreviation') or s.get('unit') or s.get('unitOfMeasure') or ''
@@ -133,7 +146,9 @@ def main():
     prods = []
     walk_products(menu, [], prods)
     print('starbucks.com menu:', len(prods), 'product entries', flush=True)
-    seen = set(); items = []; shown = 0
+    # items also listed under 'The Latest' (Trending, Holiday...) get their regular category
+    prods.sort(key=lambda p: any(re.search(r'latest|trending|holiday|featured|no added sugar', c or '', re.I) for c in p[3]))
+    seen = set(); items = []; shown = 0; empty = 0; full = 0
     for num, form, name, cats in prods:
         cats = [c for c in cats if c and c.lower() not in ('menus', 'menu')]
         if any(SKIPCAT.search(c) for c in cats): continue
@@ -144,11 +159,14 @@ def main():
             rows, raw = product_rows(num, form, name, cat)
         except Exception as e:
             print('  skip', num, form, name, e); continue
+        if not rows: empty += 1
+        if rows and not full:
+            full = 1; print('  sample with nutrition', json.dumps(raw)[:3000], flush=True)
         if (DEBUG or not rows) and shown < 3:
             shown += 1
             print('  sample', num, form, name, 'rows', len(rows), json.dumps(raw)[:2500], flush=True)
         items.extend(rows)
-    print('starbucks.com rows:', len(items), flush=True)
+    print('starbucks.com rows:', len(items), '| products without published nutrition:', empty, flush=True)
     path = os.path.join(OUT, 'starbucks.json')
     if len(items) < 100:
         print('too few rows, keeping existing starbucks.json'); return 1
