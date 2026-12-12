@@ -23,5 +23,5 @@ jobs:
           git add restaurants
           git diff --cached --quiet && exit 0
           git commit -m "Refresh Starbucks menu from starbucks.com"
-          for i in 1 2 3 4 5; do git pull --rebase -q && git push && exit 0; sleep 10; done
+          for i in 1 2 3 4 5; do (git pull --rebase -X theirs -q || git rebase --abort) && git push && exit 0; sleep 10; done
           exit 1
