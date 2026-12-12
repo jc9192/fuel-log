@@ -539,6 +539,7 @@ function rSettings(){
   $('#top').innerHTML='<h1>Settings</h1>';
   $('#main').innerHTML=`<div class="card"><h2>Colors</h2><div class="pals">${PALS.map(([k,l])=>`<button type="button" class="pal ${(document.documentElement.dataset.pal||'midnight')===k?'on':''}" data-pal="${k}" aria-label="${l}"><span class="sw4" style="--a:${PALC[k][0]};--b:${PALC[k][1]};--c2:${PALC[k][2]};--d:${PALC[k][3]};--e:${PALC[k][4]}"><i></i><i></i><i></i><i></i></span>${l}</button>`).join('')}</div></div>
   <form class="card" id="keyForm"><h2>Food databases</h2><p class="note">Scans and searches check your own foods first, then Open Food Facts and the USDA database. USDA works with a shared key that runs out quickly. A free personal key from <a href="https://fdc.nal.usda.gov/api-key-signup" target="_blank" rel="noopener">fdc.nal.usda.gov</a> removes the limit.</p><label class="f" style="margin-top:10px">USDA API key<input id="usdaKey" autocomplete="off" value="${esc(usdaKey()==='DEMO_KEY'?'':usdaKey())}" placeholder="Using the shared key"></label><div class="btns"><button class="btn alt">Save key</button></div><p class="note" id="kmsg"></p></form>
+${window.TR?TR.settingsCard():''}
   <form class="card" id="syncForm"><h2>Sync phone and laptop</h2><p class="note">Keeps every device you use in step through a secret gist (a hidden file) on your GitHub account. Use the same token on each device.</p>
   <p class="note"><a href="https://github.com/settings/tokens/new?scopes=gist&description=Fuel%20Log%20sync" target="_blank" rel="noopener">Make a token on GitHub</a>, with only the "gist" box ticked, then paste it here.</p>
   <label class="f" style="margin-top:10px">GitHub token<input id="ghTok" type="password" autocomplete="off" value="${esc(ls('fuel-ghtoken'))}" placeholder="ghp_…"></label>
@@ -1145,11 +1146,11 @@ document.addEventListener('mouseup',e=>{if(!M)return;const m=M;M=null;if(!m.move
   go(m.sl,Math.abs(dx)>40?m.i+(dx<0?1:-1):m.i);const stop=ev=>{ev.stopPropagation();ev.preventDefault()};document.addEventListener('click',stop,{capture:true,once:true});setTimeout(()=>document.removeEventListener('click',stop,{capture:true}),50)});
 document.addEventListener('click',e=>{const d=e.target.closest&&e.target.closest('.dots i');if(!d)return;const sl=$('#slides');if(sl)go(sl,[...d.parentNode.children].indexOf(d))});}
 /* ---------- start ---------- */
-window.FL={get S(){return S},esc,num,r1,R,fmt,today,ymd,pd,addD,nid,saveLocal,render,openSheet,closeSheet,toast,curLb,exOf,setEx,get ctx(){return ctx},set ctx(v){ctx=v}};
+window.FL={get S(){return S},estKcal,esc,num,r1,R,fmt,today,ymd,pd,addD,nid,saveLocal,render,openSheet,closeSheet,toast,curLb,exOf,setEx,get ctx(){return ctx},set ctx(v){ctx=v}};
 S.local=true;S.ready=true;loadLocal();render();syncNow();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 // Updates: check for a new version whenever the app is opened or brought back, and reload once it's ready.
-const APPV='47';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
+const APPV='48';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const had=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{

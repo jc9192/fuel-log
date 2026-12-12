@@ -122,8 +122,9 @@ function render() {
   ensureSeed();
   if (V === 'live' && !LW) V = 'home';
   document.body.classList.toggle('tlive', V === 'live');
-  const sg = $('#seg'); if (sg) sg.innerHTML = V === 'live' ? '' : `<div class="seg" role="tablist">${[['home', 'Workout'], ['lib', 'Exercises'], ['hist', 'History']].map(([k, l]) => `<button role="tab" aria-selected="${k === V}" class="${k === V ? 'on' : ''}" data-t="${k}">${l}</button>`).join('')}</div>`;
-  ({ home: rHome, live: rLive, lib: rLib, hist: rHist })[V]();
+  const sg = $('#seg'); if (sg) sg.innerHTML = V === 'live' || V === 'edit' ? '' : `<div class="seg" role="tablist">${[['home', 'Workout'], ['progs', 'Programs'], ['lib', 'Exercises'], ['hist', 'History']].map(([k, l]) => `<button role="tab" aria-selected="${k === V}" class="${k === V ? 'on' : ''}" data-t="${k}">${l}</button>`).join('')}</div>`;
+  if (V === 'edit' && !PE) V = 'progs';
+  ({ home: rHome, live: rLive, lib: rLib, hist: rHist, progs: rProgs, edit: rEdit })[V]();
 }
 function banner() {
   const bar = $('#tbar'); if (bar && !(F.S.tab === 'train' && V === 'live')) bar.remove();
@@ -220,7 +221,7 @@ function allEx() { return [...Object.entries(T().cx).map(([k]) => ex('c_' + k)),
 function fillList() {
   const el = $('#tlist'); if (!el) return;
   const q = LQ.q.toLowerCase().trim(), words = q.split(/\s+/).filter(Boolean);
-  let swapFor = null; if (PK.mode === 'swap' && LW) { const it = LW.blocks[PK.b][PK.e]; swapFor = ex(it.eid); }
+  let swapFor = null; if (PK.mode === 'swap' && LW) { const it = LW.blocks[PK.b][PK.e]; swapFor = ex(it.eid); } if (PK.mode === 'prog' && PK.swap && PE) { swapFor = ex(PE.days[PK.d].blocks[PK.swap[0]][PK.swap[1]].eid); }
   let list = allEx().filter(x => (!swapFor || x.id !== swapFor.id) && (!LQ.m || (x.pri || []).includes(LQ.m)) && (!LQ.e || x.equip === LQ.e) && words.every(w => x.name.toLowerCase().includes(w)));
   const used = new Map(); logsSorted().forEach(l => l.blocks.forEach(b => b.forEach(x => used.set(x.eid, (used.get(x.eid) || 0) + 1))));
   const score = x => (x.custom ? 50 : 0) + (used.get(x.id) || 0) * 5 + (swapFor && (x.pri || []).some(m => swapFor.pri.includes(m)) ? 100 + (x.mech === swapFor.mech ? 10 : 0) + (x.cat === swapFor.cat ? 10 : 0) + (/barbell|dumbbell|cable|machine/.test(x.equip) ? 5 : 0) : 0) + (q && x.name.toLowerCase().startsWith(q) ? 20 : 0) + (x.cat === 'strength' ? 3 : 0) + (x.level === 'beginner' ? 1 : 0);
@@ -228,12 +229,13 @@ function fillList() {
   el.innerHTML = (swapFor && !q && !LQ.m ? `<p class="note">Showing exercises for the same muscles as ${esc(swapFor.name)} first.</p>` : '') +
     (list.length ? list.map(x => `<button class="item" data-t="${PK.mode === 'lib' ? 'libinfo' : 'pick'}" data-id="${esc(x.id)}">${thumb(x.id)}<span class="t"><b>${esc(x.name)}</b><small>${esc([(x.pri || []).map(cap).join(', '), cap(x.equip)].filter(Boolean).join(' · '))}${used.get(x.id) ? ` · done ${used.get(x.id)}×` : ''}</small></span></button>`).join('') : '<p class="empty">No matches. Try fewer words, or make your own with New.</p>');
 }
-function openPicker(mode, b, e) {
-  PK = { mode, b, e }; LQ = { q: '', m: '', e: '' };
-  F.openSheet(mode === 'swap' ? 'Swap exercise' : 'Add exercise', pickerHead() + `<div class="btns" style="margin-top:0"><button class="btn alt" data-t="newex">Create your own exercise</button></div><div class="list" id="tlist"></div>`);
+function openPicker(mode, b, e, extra) {
+  PK = { mode, b, e, ...(extra || {}) }; LQ = { q: '', m: '', e: '' };
+  F.openSheet(mode === 'swap' || (extra && extra.swap) ? 'Swap exercise' : 'Add exercise', pickerHead() + `<div class="btns" style="margin-top:0"><button class="btn alt" data-t="newex">Create your own exercise</button></div><div class="list" id="tlist"></div>`);
   fillList();
 }
 function pick(eid) {
+  if (PK.mode === 'prog' && PE) { const d = PE.days[PK.d]; if (PK.swap) { const [bi, k] = PK.swap; d.blocks[bi][k] = { ...d.blocks[bi][k], eid }; } else d.blocks.push([defaultItem(eid)]); F.closeSheet(); return render(); }
   if (!LW) return;
   if (PK.mode === 'swap') {
     const it = LW.blocks[PK.b][PK.e], n = mkItem({ eid, sets: it.sets.length, reps: it.reps, rest: it.rest, tempo: it.tempo });
@@ -441,11 +443,45 @@ document.addEventListener('click', e => {
   if (a === 'nxSave') {
     const name = $('#nxName').value.trim(); if (!name) return $('#nxName').focus();
     const id = nid('x'); T().cx[id] = { name, mode: $('#nxMode').value, pri: [$('#nxMus').value], equip: $('#nxEq').value, steps: $('#nxSteps').value.split('\n').map(s => s.trim()).filter(Boolean) }; save();
-    if (LW && PK.mode !== 'lib') return pick('c_' + id);
+    if ((LW || PE) && PK.mode !== 'lib') return pick('c_' + id);
     F.closeSheet(); return render();
   }
   if (a === 'delcx') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete'; return; } delete T().cx[b.dataset.id.slice(2)]; save(); F.closeSheet(); return render(); }
   if (a === 'pick') return pick(b.dataset.id);
+  if (a === 'progs') { V = 'progs'; render(); return scrollTo(0, 0); }
+  if (a === 'pnew') return templateSheet();
+  if (a === 'ptpl') return openEditor(newProgram(b.dataset.v), true);
+  if (a === 'pact') { T().set.active = b.dataset.id; save(); F.toast('Active program changed'); return render(); }
+  if (a === 'pedit') { const p = T().progs[b.dataset.id]; if (p) openEditor(p, false); return; }
+  if (a === 'pdup') { const p = T().progs[b.dataset.id]; if (!p) return; const c = JSON.parse(JSON.stringify(p)); c.id = nid('p'); c.name = p.name + ' (copy)'; c.next = 0; T().progs[c.id] = c; save(); return render(); }
+  if (PE && /^p/.test(a)) syncPE();
+  if (a === 'pcancel') { PE = null; V = 'progs'; return render(); }
+  if (a === 'psave') {
+    const p = PE; if (!p.name.trim()) p.name = 'My program'; p.days = p.days.filter(d => d.name.trim() || d.blocks.length); if (!p.days.length) p.days = [{ name: 'Day 1', blocks: [] }];
+    p.days.forEach((d, i) => { d.id = d.id || 'd' + i; d.name = d.name.trim() || 'Day ' + (i + 1); }); p.next = Math.min(p.next || 0, p.days.length - 1);
+    const isNew = p._new; delete p._new; T().progs[p.id] = p; if (isNew && !LW) T().set.active = p.id; save(); PE = null; V = 'progs'; F.toast(isNew ? 'Program saved and set as active' : 'Program saved'); return render();
+  }
+  if (a === 'pdel') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete'; return; } delete T().progs[PE.id]; if (T().set.active === PE.id) T().set.active = (Object.keys(T().progs)[0] || ''); save(); PE = null; V = 'progs'; return render(); }
+  if (a === 'pdadd') { PE.days.push({ id: nid('d'), name: 'Day ' + (PE.days.length + 1), blocks: [] }); render(); return setTimeout(() => { const c = document.querySelectorAll('.pday'); c[c.length - 1] && c[c.length - 1].scrollIntoView({ behavior: 'smooth' }); }, 50); }
+  if (a === 'padd') return openPicker('prog', 0, 0, { d: +b.dataset.d });
+  if (a === 'pdmenu') { const di = +b.dataset.d; return F.openSheet(PE.days[di].name, `<div class="btns"><button class="btn alt" data-t="pdMove" data-d="${di}" data-v="-1" ${di ? '' : 'disabled'}>Move day earlier</button><button class="btn alt" data-t="pdMove" data-d="${di}" data-v="1" ${di < PE.days.length - 1 ? '' : 'disabled'}>Move day later</button></div><div class="btns"><button class="btn alt" data-t="pdCopy" data-d="${di}">Duplicate day</button></div><div class="btns"><button class="btn danger" data-t="pdDel" data-d="${di}">Delete day</button></div>`); }
+  if (a === 'pdMove') { const di = +b.dataset.d, j = di + +b.dataset.v; [PE.days[di], PE.days[j]] = [PE.days[j], PE.days[di]]; F.closeSheet(); return render(); }
+  if (a === 'pdCopy') { const di = +b.dataset.d, c = JSON.parse(JSON.stringify(PE.days[di])); c.id = nid('d'); c.name += ' (copy)'; PE.days.splice(di + 1, 0, c); F.closeSheet(); return render(); }
+  if (a === 'pdDel') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete'; return; } PE.days.splice(+b.dataset.d, 1); F.closeSheet(); return render(); }
+  if (a === 'pitem') { const [bi, k] = b.dataset.v.split(',').map(Number); return pItemSheet(+b.dataset.d, bi, k); }
+  if (/^pi/.test(a) && PE) {
+    const di = +b.dataset.d, [bi, k, dir] = b.dataset.v.split(',').map(Number), d = PE.days[di], blk = d.blocks[bi], it = blk[k];
+    if (a === 'piSave') { it.sets = Math.max(1, R(num($('#piSets').value)) || 1); it.reps = $('#piReps').value.trim(); it.rest = R(num($('#piRest').value)); it.tempo = $('#piTempo').value.trim(); }
+    if (a === 'piDel') { blk.splice(k, 1); d.blocks = d.blocks.filter(x => x.length); }
+    if (a === 'piSplit') { blk.splice(k, 1); d.blocks.splice(bi + 1, 0, [it]); }
+    if (a === 'piLink') { const nb = d.blocks.splice(bi + 1, 1)[0]; blk.push(...nb); }
+    if (a === 'piMove') { const j = k + dir; if (j >= 0 && j < blk.length) [blk[k], blk[j]] = [blk[j], blk[k]]; else { const t = bi + dir; if (t >= 0 && t < d.blocks.length) [d.blocks[bi], d.blocks[t]] = [d.blocks[t], d.blocks[bi]]; } }
+    if (a === 'piSwap') return openPicker('prog', 0, 0, { d: di, swap: [bi, k] });
+    F.closeSheet(); return render();
+  }
+  if (a === 'svSync') return stravaImport(true);
+  if (a === 'svOff') { SV.put({ cid: SV.get().cid }); SV.msg = 'Disconnected. Imported activities stay in your log.'; return F.render(); }
+  if (a === 'svCode') { const c = ($('#svCode').value || '').trim(); if (!c) return; const s = SV.get(); const cid = ($('#svId') || {}).value, sec = ($('#svSec') || {}).value; if (cid && sec) SV.put({ ...s, cid: cid.trim(), sec: sec.trim() }); SV.msg = 'Connecting…'; updStrava(); stravaToken({ code: c, grant_type: 'authorization_code' }).then(() => { SV.msg = ''; return stravaImport(true); }).catch(er => { SV.msg = er.message; }).finally(() => F.render()); return; }
   if (!LW) return;
   // live workout actions
   if (a === 'hide') { V = 'home'; F.S.tab = 'today'; wake(false); return F.render(); }
@@ -508,6 +544,150 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => { const t = e.target; if (t.id === 'tm') { LQ.m = t.value; fillList(); } if (t.id === 'te') { LQ.e = t.value; fillList(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.f) { e.preventDefault(); e.target.blur(); } });
 
+
+
+/* ---------- split templates ---------- */
+const I = (eid, sets, reps, rest) => ({ eid, sets, reps, rest });
+const TEMPLATES = [
+  { k: 'hm', name: 'Half marathon + full body', days: 2, about: 'Two full body lifts around your running. Legs stay light enough for long runs.', make: () => JSON.parse(JSON.stringify(SEED)) },
+  { k: 'fb3', name: 'Full body, 3 days', days: 3, about: 'Each muscle three times a week. Good for building strength with little time.', make: () => ({ name: 'Full body, 3 days', note: 'Rotate A, B, C. Stop most sets with 1 to 2 reps left.', days: [
+    { name: 'Full Body A', blocks: [[I('Barbell_Squat', 3, '6-10', 150)], [I('Barbell_Bench_Press_-_Medium_Grip', 3, '6-10', 150)], [I('Bent_Over_Barbell_Row', 3, '8-12', 120)], [I('Side_Lateral_Raise', 2, '12-20', 60), I('Hammer_Curls', 2, '10-15', 60)]] },
+    { name: 'Full Body B', blocks: [[I('Romanian_Deadlift', 3, '8-10', 150)], [I('Standing_Military_Press', 3, '6-10', 120)], [I('Wide-Grip_Lat_Pulldown', 3, '8-12', 90)], [I('Leg_Extensions', 2, '12-15', 60), I('Triceps_Pushdown', 2, '10-15', 60)]] },
+    { name: 'Full Body C', blocks: [[I('Leg_Press', 3, '10-15', 120)], [I('Incline_Dumbbell_Press', 3, '8-12', 90)], [I('Seated_Cable_Rows', 3, '10-12', 90)], [I('Lying_Leg_Curls', 2, '10-15', 60), I('Face_Pull', 2, '12-20', 60)]] }] }) },
+  { k: 'ul', name: 'Upper / lower, 4 days', days: 4, about: 'Upper body and lower body twice each. A classic for muscle growth.', make: () => ({ name: 'Upper / lower', note: 'Upper, Lower, rest, Upper, Lower. Strength days first, volume days second.', days: [
+    { name: 'Upper 1', blocks: [[I('Barbell_Bench_Press_-_Medium_Grip', 4, '6-8', 150)], [I('Bent_Over_Barbell_Row', 4, '6-10', 120)], [I('Seated_Dumbbell_Press', 3, '8-12', 90)], [I('Wide-Grip_Lat_Pulldown', 3, '10-12', 90)], [I('Barbell_Curl', 2, '10-12', 60), I('Triceps_Pushdown', 2, '10-15', 60)]] },
+    { name: 'Lower 1', blocks: [[I('Barbell_Squat', 4, '6-8', 180)], [I('Romanian_Deadlift', 3, '8-10', 150)], [I('Leg_Press', 3, '10-15', 120)], [I('Lying_Leg_Curls', 3, '10-15', 60), I('Standing_Calf_Raises', 3, '10-15', 60)]] },
+    { name: 'Upper 2', blocks: [[I('Incline_Dumbbell_Press', 3, '8-12', 120)], [I('Seated_Cable_Rows', 3, '10-12', 90)], [I('Pullups', 3, '6-10', 120)], [I('Side_Lateral_Raise', 3, '12-20', 60), I('Face_Pull', 3, '12-20', 60)], [I('Hammer_Curls', 2, '10-15', 60), I('EZ-Bar_Skullcrusher', 2, '10-12', 60)]] },
+    { name: 'Lower 2', blocks: [[I('Barbell_Deadlift', 3, '5-8', 180)], [I('Split_Squat_with_Dumbbells', 3, '8-12', 90)], [I('Leg_Extensions', 3, '12-15', 60), I('Seated_Leg_Curl', 3, '12-15', 60)], [I('Seated_Calf_Raise', 3, '12-20', 60), I('Hanging_Leg_Raise', 3, '10-15', 60)]] }] }) },
+  { k: 'ppl', name: 'Push / pull / legs', days: 6, about: 'Push, pull, legs, then repeat. Run it 3 days for one round a week or 6 for two.', make: () => ({ name: 'Push / pull / legs', note: 'Do the days in order; 3 a week or 6 a week both work.', days: [
+    { name: 'Push', blocks: [[I('Barbell_Bench_Press_-_Medium_Grip', 4, '6-10', 150)], [I('Seated_Dumbbell_Press', 3, '8-12', 120)], [I('Incline_Dumbbell_Press', 3, '8-12', 90)], [I('Side_Lateral_Raise', 3, '12-20', 60)], [I('Triceps_Pushdown', 3, '10-15', 60), I('Dips_-_Triceps_Version', 2, '8-12', 60)]] },
+    { name: 'Pull', blocks: [[I('Pullups', 4, '6-10', 120)], [I('Bent_Over_Barbell_Row', 3, '8-10', 120)], [I('Seated_Cable_Rows', 3, '10-12', 90)], [I('Face_Pull', 3, '12-20', 60)], [I('Barbell_Curl', 3, '8-12', 60), I('Hammer_Curls', 2, '10-15', 60)]] },
+    { name: 'Legs', blocks: [[I('Barbell_Squat', 4, '6-10', 180)], [I('Romanian_Deadlift', 3, '8-10', 150)], [I('Leg_Press', 3, '10-15', 120)], [I('Leg_Extensions', 3, '12-15', 60), I('Lying_Leg_Curls', 3, '10-15', 60)], [I('Standing_Calf_Raises', 4, '10-15', 60)]] }] }) },
+  { k: 'bro', name: 'Body part split, 5 days', days: 5, about: 'One muscle group a day, lots of volume. Classic bodybuilding style.', make: () => ({ name: 'Body part split', note: 'Chest, back, shoulders, legs, arms. Each muscle once a week, so push each session hard.', days: [
+    { name: 'Chest', blocks: [[I('Barbell_Bench_Press_-_Medium_Grip', 4, '6-10', 150)], [I('Incline_Dumbbell_Press', 4, '8-12', 120)], [I('Dumbbell_Flyes', 3, '10-15', 90)], [I('Cable_Crossover', 3, '12-15', 60)]] },
+    { name: 'Back', blocks: [[I('Pullups', 4, '6-10', 120)], [I('Bent_Over_Barbell_Row', 4, '8-10', 120)], [I('One-Arm_Dumbbell_Row', 3, '10-12', 90)], [I('Wide-Grip_Lat_Pulldown', 3, '10-12', 90)], [I('Barbell_Shrug', 3, '10-15', 60)]] },
+    { name: 'Shoulders', blocks: [[I('Standing_Military_Press', 4, '6-10', 150)], [I('Side_Lateral_Raise', 4, '12-20', 60)], [I('Reverse_Flyes', 3, '12-20', 60)], [I('Face_Pull', 3, '12-20', 60)]] },
+    { name: 'Legs', blocks: [[I('Barbell_Squat', 4, '6-10', 180)], [I('Leg_Press', 3, '10-15', 120)], [I('Romanian_Deadlift', 3, '8-10', 150)], [I('Leg_Extensions', 3, '12-15', 60), I('Lying_Leg_Curls', 3, '10-15', 60)], [I('Standing_Calf_Raises', 4, '10-15', 60)]] },
+    { name: 'Arms', blocks: [[I('Barbell_Curl', 3, '8-12', 60), I('Close-Grip_Barbell_Bench_Press', 3, '8-12', 60)], [I('Incline_Dumbbell_Curl', 3, '10-12', 60), I('EZ-Bar_Skullcrusher', 3, '10-12', 60)], [I('Hammer_Curls', 3, '10-15', 60), I('Triceps_Pushdown', 3, '10-15', 60)]] }] }) },
+  { k: 'blank', name: 'Start from scratch', days: 0, about: 'An empty program. Add your own days and exercises.', make: () => ({ name: 'My program', note: '', days: [{ name: 'Day 1', blocks: [] }] }) }
+];
+function newProgram(k) {
+  const tp = TEMPLATES.find(t => t.k === k) || TEMPLATES[TEMPLATES.length - 1], p = tp.make();
+  p.id = nid('p'); p.next = 0; p.days.forEach((d, i) => { d.id = d.id || 'd' + i; });
+  if (k === 'hm') p.name = SEED.name + ' (copy)';
+  return p;
+}
+
+/* ---------- programs list + editor ---------- */
+let PE = null; // program being edited (a copy until saved)
+function rProgs() {
+  const t = T(), P = Object.values(t.progs);
+  $('#top').innerHTML = `<h1>Programs</h1><button class="btn sm" data-t="pnew">New program</button>`;
+  $('#main').innerHTML = P.map(p => { const on = (activeProg() || {}).id === p.id; return `<div class="card${on ? ' pon' : ''}">
+    <div class="phd"><div><h2>${esc(p.name)}</h2><p class="note" style="margin-top:2px">${p.days.length} day${p.days.length === 1 ? '' : 's'} · ${esc(p.days.map(d => d.name).join(', '))}</p></div>${on ? '<span class="badge">Active</span>' : ''}</div>
+    ${p.note ? `<p class="note">${esc(p.note)}</p>` : ''}
+    <div class="btns">${on ? '' : `<button class="btn" data-t="pact" data-id="${esc(p.id)}">Use this program</button>`}<button class="btn alt" data-t="pedit" data-id="${esc(p.id)}">Edit</button><button class="btn alt" data-t="pdup" data-id="${esc(p.id)}">Copy</button></div></div>`; }).join('') +
+    '<p class="note" style="text-align:center">The active program is what Workout shows as Next up.</p>';
+}
+function templateSheet() {
+  F.openSheet('New program', `<p class="note">Start from a template and change anything you like.</p><div class="list">${TEMPLATES.map(t => `<button class="item" data-t="ptpl" data-v="${t.k}"><span class="t"><b>${esc(t.name)}</b><small>${esc(t.about)}</small></span>${t.days ? `<span class="kc">${t.days}d</span>` : ''}</button>`).join('')}</div>`);
+}
+function openEditor(p, isNew) { PE = JSON.parse(JSON.stringify(p)); PE._new = !!isNew; V = 'edit'; F.closeSheet(); render(); scrollTo(0, 0); }
+function rEdit() {
+  const p = PE;
+  $('#top').innerHTML = `<button class="btn alt sm" data-t="pcancel">Cancel</button><h1 style="flex:1;text-align:center;font-size:20px">${p._new ? 'New program' : 'Edit program'}</h1><button class="btn sm" data-t="psave">Save</button>`;
+  $('#main').innerHTML = `<label class="f">Program name<input id="peName" value="${esc(p.name)}"></label>
+    <label class="f" style="margin-top:10px">Notes (optional)<input id="peNote" value="${esc(p.note || '')}" placeholder="e.g. 2 days a week around runs"></label>
+    ${p.days.map((d, di) => `<div class="card pday" data-d="${di}"><div class="phd"><input class="dname" data-pe="dname" value="${esc(d.name)}" aria-label="Day name"><button class="x" data-t="pdmenu" data-d="${di}" aria-label="Day options">⋯</button></div>
+      ${d.blocks.length ? `<ol class="tplan">${d.blocks.map((b, bi) => b.map((it, k) => `<li><button class="prow" data-t="pitem" data-d="${di}" data-v="${bi},${k}"><span class="lt">${LETTER(bi)}${b.length > 1 ? k + 1 : ''}</span>${thumb(it.eid, 'tth sm')}<span class="nm">${esc(ex(it.eid).name)}</span><span class="sr">${it.sets} × ${esc(it.reps || '-')}${modeOf(it.eid) === 't' ? ' s' : ''}</span></button></li>`).join('')).join('')}</ol>` : '<p class="note">No exercises yet.</p>'}
+      <div class="btns"><button class="btn alt" data-t="padd" data-d="${di}">+ Add exercise</button></div></div>`).join('')}
+    <div class="btns"><button class="btn alt full" data-t="pdadd">+ Add a day</button></div>
+    ${p._new ? '' : `<div class="btns"><button class="btn danger" data-t="pdel">Delete program</button></div>`}<div style="height:30px"></div>`;
+}
+function pItemSheet(di, bi, k) {
+  const d = PE.days[di], b = d.blocks[bi], it = b[k];
+  F.openSheet(ex(it.eid).name, `<div class="grid3"><label class="f">Sets<input id="piSets" inputmode="numeric" value="${esc(it.sets)}"></label><label class="f">Reps${modeOf(it.eid) === 't' ? ' (sec)' : ''}<input id="piReps" value="${esc(it.reps || '')}" placeholder="8-12"></label><label class="f">Rest (sec)<input id="piRest" inputmode="numeric" value="${esc(it.rest || '')}"></label></div>
+    <label class="f" style="margin-top:10px">Tempo (optional)<input id="piTempo" value="${esc(it.tempo || '')}" placeholder="e.g. 3/0/1/0"></label>
+    <div class="btns"><button class="btn" data-t="piSave" data-d="${di}" data-v="${bi},${k}">Save</button></div>
+    <div class="btns"><button class="btn alt" data-t="piMove" data-d="${di}" data-v="${bi},${k},-1">Move up</button><button class="btn alt" data-t="piMove" data-d="${di}" data-v="${bi},${k},1">Move down</button></div>
+    <div class="btns">${b.length > 1 ? `<button class="btn alt" data-t="piSplit" data-d="${di}" data-v="${bi},${k}">Take out of superset</button>` : bi < d.blocks.length - 1 ? `<button class="btn alt" data-t="piLink" data-d="${di}" data-v="${bi},${k}">Superset with the next exercise</button>` : ''}<button class="btn alt" data-t="piSwap" data-d="${di}" data-v="${bi},${k}">Swap exercise</button></div>
+    <div class="btns"><button class="btn danger" data-t="piDel" data-d="${di}" data-v="${bi},${k}">Remove</button></div>`);
+}
+function syncPE() { if (!PE) return; const n = $('#peName'), o = $('#peNote'); if (n) PE.name = n.value; if (o) PE.note = o.value; document.querySelectorAll('[data-pe=dname]').forEach(i => { const d = PE.days[+i.closest('[data-d]').dataset.d]; if (d) d.name = i.value; }); }
+function defaultItem(eid) { const x = ex(eid), mode = x.mode || 'r'; return I(eid, 3, mode === 't' ? '30-45' : mode === 'c' ? '' : x.mech === 'compound' ? '6-10' : '10-15', mode === 'c' ? 0 : x.mech === 'compound' ? 120 : 75); }
+
+/* ---------- Strava ---------- */
+// Your own Strava API app (Single User tier). Keys and tokens stay on this device (localStorage 'fuel-strava').
+const SV = { get: () => { try { return JSON.parse(localStorage.getItem('fuel-strava') || '{}'); } catch (e) { return {}; } }, put: o => { try { localStorage.setItem('fuel-strava', JSON.stringify(o)); } catch (e) {} }, msg: '', busy: false };
+const SAPI = 'https://www.strava.com';
+const REDIR = location.origin + location.pathname;
+const SPORT = { Run: 'run', TrailRun: 'run', VirtualRun: 'run', Walk: 'walk', Hike: 'hike', Ride: 'cycle', VirtualRide: 'cycle', EBikeRide: 'cycle', GravelRide: 'cycle', MountainBikeRide: 'cycle', Swim: 'swim', Rowing: 'row', Elliptical: 'ellip', Yoga: 'yoga' };
+function stravaAuthURL() { const s = SV.get(); return `${SAPI}/oauth/authorize?client_id=${encodeURIComponent(s.cid || '')}&response_type=code&redirect_uri=${encodeURIComponent(REDIR)}&approval_prompt=auto&scope=activity:read_all`; }
+async function stravaToken(body) {
+  const s = SV.get(), r = await fetch(SAPI + '/oauth/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_id: s.cid, client_secret: s.sec, ...body }) });
+  if (!r.ok) throw new Error(r.status === 400 || r.status === 401 ? 'Strava rejected the keys or the code. Check the Client ID and Secret, then connect again.' : 'Strava returned an error (' + r.status + ').');
+  const j = await r.json(); const o = { ...SV.get(), at: j.access_token, rt: j.refresh_token || s.rt, exp: j.expires_at }; if (j.athlete) o.who = [j.athlete.firstname, j.athlete.lastname].filter(Boolean).join(' '); SV.put(o); return o;
+}
+async function stravaAccess() { let s = SV.get(); if (!s.rt) throw new Error('Not connected.'); if (!s.at || (s.exp || 0) * 1000 < Date.now() + 60e3) s = await stravaToken({ grant_type: 'refresh_token', refresh_token: s.rt }); return s.at; }
+async function stravaImport(manual) {
+  const s = SV.get(); if (!s.rt || SV.busy) return; if (!manual && Date.now() - (s.last || 0) < 15 * 60e3) return;
+  SV.busy = true; SV.msg = 'Checking Strava…'; updStrava();
+  try {
+    const tok = await stravaAccess(), after = Math.floor(((s.lastAct || 0) ? s.lastAct - 3 * 864e5 : Date.now() - 30 * 864e5) / 1000);
+    let all = [];
+    for (let pg = 1; pg <= 5; pg++) { const r = await fetch(`${SAPI}/api/v3/athlete/activities?after=${after}&per_page=100&page=${pg}`, { headers: { Authorization: 'Bearer ' + tok } }); if (!r.ok) throw new Error(r.status === 401 ? 'Strava access expired. Connect again.' : r.status === 429 ? 'Strava rate limit hit. It will try again later.' : 'Strava returned an error (' + r.status + ').'); const a = await r.json(); all = all.concat(a); if (a.length < 100) break; }
+    const D = F.S.days; let n = 0, newest = s.lastAct || 0;
+    all.forEach(a => {
+      const act = SPORT[a.sport_type || a.type]; if (!act) return; // lifting is logged in Train, so Strava weight sessions are skipped
+      const d = String(a.start_date_local || '').slice(0, 10); if (!/^\d{4}-\d\d-\d\d$/.test(d)) return;
+      newest = Math.max(newest, Date.parse(a.start_date) || 0);
+      const id = 's' + a.id, day = D[d] || { date: d, entries: [] }, xs = day.ex || [];
+      if (xs.some(x => x.id === id)) return;
+      const mi = r1(num(a.distance) / 1609.344 * 100) / 100, min = Math.round(num(a.moving_time) / 60);
+      // skip if you already typed this run in by hand (same day, same kind, distance within 10%)
+      if (xs.some(x => !x.sid && x.act === act && num(x.mi) && Math.abs(num(x.mi) - mi) <= mi * .1)) return;
+      const kcal = a.calories ? R(a.calories) : F.estKcal(act, min, mi, F.curLb(d));
+      xs.push({ id, sid: String(a.id), act, name: a.name || 'Strava activity', min, mi: mi ? r1(mi) : '', kcal, hr: a.average_heartrate ? R(a.average_heartrate) : undefined, src: 'strava' });
+      D[d] = { ...day, ex: xs }; n++;
+    });
+    SV.put({ ...SV.get(), last: Date.now(), lastAct: newest });
+    SV.msg = n ? `Imported ${n} new activit${n === 1 ? 'y' : 'ies'}.` : 'Up to date.';
+    if (n) { save(); F.render(); }
+  } catch (e) { SV.msg = e.message || 'Could not reach Strava.'; }
+  SV.busy = false; updStrava();
+}
+function updStrava() { const e = $('#svmsg'); if (e) e.textContent = stravaText(); }
+function stravaText() { const s = SV.get(); if (SV.msg) return SV.msg; if (!s.rt) return 'Not connected.'; return `Connected${s.who ? ' as ' + s.who : ''}.${s.last ? ' Last checked ' + new Date(s.last).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '.' : ''}`; }
+function settingsCard() {
+  const s = SV.get();
+  return `<form class="card" id="svForm"><h2>Strava</h2><p class="note">Brings your runs, walks and rides into Today's exercise and Progress automatically. Uses your own Strava API app (strava.com/settings/api). Keys stay on this phone.</p>
+    ${s.rt ? '' : `<div class="grid2" style="margin-top:10px"><label class="f">Client ID<input id="svId" inputmode="numeric" autocomplete="off" value="${esc(s.cid || '')}"></label><label class="f">Client Secret<input id="svSec" type="password" autocomplete="off" value="${esc(s.sec || '')}"></label></div>`}
+    <div class="btns">${s.rt ? '<button class="btn" type="button" data-t="svSync">Check now</button><button class="btn alt" type="button" data-t="svOff">Disconnect</button>' : '<button class="btn">Connect Strava</button>'}</div>
+    ${s.rt ? '' : `<details class="note" style="margin-top:10px"><summary>Got a code instead?</summary><p>If Strava opened in Safari and showed you a code, paste it here.</p><div class="step"><input id="svCode" autocomplete="off" placeholder="Code from Strava" style="font-size:16px;font-family:Inter"><button class="btn" type="button" data-t="svCode" style="flex:none">Use code</button></div></details>`}
+    <p class="note" id="svmsg">${esc(stravaText())}</p></form>`;
+}
+// Strava sends you back to the app with ?code=... after you approve.
+async function stravaReturn() {
+  const u = new URL(location.href), code = u.searchParams.get('code'), scope = u.searchParams.get('scope') || '', err = u.searchParams.get('error');
+  if (!code && !err) return;
+  history.replaceState(null, '', REDIR);
+  F.S.tab = 'settings';
+  if (err) { SV.msg = 'Strava connection was cancelled.'; F.render(); return; }
+  const s = SV.get();
+  if (!s.cid || !s.sec) { // opened in a browser that doesn't have your keys (for example Safari instead of the home screen app)
+    F.render(); F.openSheet('Almost done', `<p>Strava sent this code. Copy it, open Fuel Log from your home screen, and paste it under Settings, Strava, "Got a code instead?"</p><input readonly value="${esc(code)}" onclick="this.select()" style="font-size:15px"><div class="btns"><button class="btn" type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText('${esc(code)}');this.textContent='Copied'">Copy code</button></div>`); return;
+  }
+  if (!/activity:read/.test(scope)) { SV.msg = 'Please allow "View data about your activities" when Strava asks, then connect again.'; F.render(); return; }
+  try { SV.msg = 'Connecting…'; F.render(); await stravaToken({ code, grant_type: 'authorization_code' }); SV.msg = ''; await stravaImport(true); } catch (e) { SV.msg = e.message; }
+  F.render();
+}
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'svForm') return; e.preventDefault();
+  const cid = ($('#svId') || {}).value, sec = ($('#svSec') || {}).value;
+  if (!cid || !sec || !/^\d+$/.test(cid.trim())) { SV.msg = 'Paste the Client ID (a number) and the Client Secret from strava.com/settings/api.'; return updStrava(); }
+  SV.put({ ...SV.get(), cid: cid.trim(), sec: sec.trim() }); SV.msg = ''; location.href = stravaAuthURL();
+});
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') stravaImport(false); });
 
 /* ---------- Progress > Training ---------- */
 const paceTxt = m => { if (!(m > 0)) return '-'; const s = Math.round(m * 60); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -613,9 +793,12 @@ body.tlive .tabs{display:none}body.tlive .toast{bottom:calc(150px + env(safe-are
 #tiv .btns{width:min(360px,80vw)}#tiv .btn.alt{background:rgba(255,255,255,.18);color:#fff}#tiv .btn{background:#fff;color:#111}
 .mbars.two .mb{grid-template-columns:100px 1fr 52px}.pair{display:grid;gap:3px}.pair i{display:block;height:7px;border-radius:4px;background:var(--exc)}.pair i.lw{opacity:.4}
 #main select#pgLift{margin-bottom:6px}
+.phd{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.badge{background:var(--exc);color:#10142a;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;white-space:nowrap}.card.pon{border-color:var(--exc)}
+.dname{font-family:Outfit,Inter,sans-serif;font-size:18px;font-weight:700;border:0;background:none;padding:4px 0}.prow{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:2px 0;text-align:left;cursor:pointer;color:var(--ink);font-size:15px}.prow .nm{flex:1}.prow .sr{color:var(--mute);font-size:14px;white-space:nowrap}
 @media(max-width:380px){.srow{grid-template-columns:40px 1fr 1fr 40px 42px;gap:6px}.topts .opt{font-size:13px}}`;
 document.head.appendChild(css);
 
-window.TR = { render, banner, progress, home: () => { V = LW ? 'live' : 'home'; } };
+window.TR = { render, banner, progress, settingsCard, home: () => { V = LW ? 'live' : 'home'; } };
 if (LW) F.render(); // show the "workout in progress" banner after a reload
+stravaReturn().then(() => stravaImport(false));
 })();
