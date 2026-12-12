@@ -622,7 +622,7 @@ const SV = { get: () => { try { return JSON.parse(localStorage.getItem('fuel-str
 const SAPI = 'https://www.strava.com';
 const REDIR = location.origin + location.pathname;
 const SPORT = { Run: 'run', TrailRun: 'run', VirtualRun: 'run', Walk: 'walk', Hike: 'hike', Ride: 'cycle', VirtualRide: 'cycle', EBikeRide: 'cycle', GravelRide: 'cycle', MountainBikeRide: 'cycle', Swim: 'swim', Rowing: 'row', Elliptical: 'ellip', Yoga: 'yoga' };
-function stravaAuthURL() { const s = SV.get(); return `${SAPI}/oauth/mobile/authorize?client_id=${encodeURIComponent(s.cid || '')}&response_type=code&redirect_uri=${encodeURIComponent(REDIR)}&approval_prompt=auto&scope=activity:read_all`; }
+function stravaAuthURL() { const s = SV.get(); return `${SAPI}/oauth/authorize?client_id=${encodeURIComponent(s.cid || '')}&response_type=code&redirect_uri=${encodeURIComponent(REDIR)}&approval_prompt=auto&scope=activity:read_all`; }
 async function stravaToken(body) {
   const s = SV.get(), r = await fetch(SAPI + '/oauth/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_id: s.cid, client_secret: s.sec, ...body }) });
   if (!r.ok) throw new Error(r.status === 400 || r.status === 401 ? 'Strava rejected the keys or the code. Check the Client ID and Secret, then connect again.' : 'Strava returned an error (' + r.status + ').');
@@ -660,7 +660,7 @@ function updStrava() { const e = $('#svmsg'); if (e) e.textContent = stravaText(
 function stravaText() { const s = SV.get(); if (SV.msg) return SV.msg; if (!s.rt) return 'Not connected.'; return `Connected${s.who ? ' as ' + s.who : ''}.${s.last ? ' Last checked ' + new Date(s.last).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '.' : ''}`; }
 function settingsCard() {
   const s = SV.get();
-  return `<form class="card" id="svForm"><h2>Strava</h2><p class="note">Brings your runs, walks and rides into Today's exercise and Progress automatically. Uses your own Strava API app (strava.com/settings/api). Keys stay on this phone.</p>
+  return `<form class="card" id="svForm"><h2>Strava</h2><p class="note">Brings your runs, walks and rides into Today's exercise and Progress automatically. Uses your own Strava API app (strava.com/settings/api). Keys stay on this phone. In your Strava API app, set Authorization Callback Domain to <b>${esc(location.hostname)}</b>.</p>
     ${s.rt ? '' : `<div class="grid2" style="margin-top:10px"><label class="f">Client ID<input id="svId" inputmode="numeric" autocomplete="off" value="${esc(s.cid || '')}"></label><label class="f">Client Secret<input id="svSec" type="password" autocomplete="off" value="${esc(s.sec || '')}"></label></div>`}
     <div class="btns">${s.rt ? '<button class="btn" type="button" data-t="svSync">Check now</button><button class="btn alt" type="button" data-t="svOff">Disconnect</button>' : '<button class="btn">Connect Strava</button>'}</div>
     ${s.rt ? '' : `<details class="note" style="margin-top:10px"><summary>Got a code instead?</summary><p>If Strava opened in Safari and showed you a code, paste it here.</p><div class="step"><input id="svCode" autocomplete="off" placeholder="Code from Strava" style="font-size:16px;font-family:Inter"><button class="btn" type="button" data-t="svCode" style="flex:none">Use code</button></div></details>`}
