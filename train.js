@@ -622,7 +622,7 @@ const SV = { get: () => { try { return JSON.parse(localStorage.getItem('fuel-str
 const SAPI = 'https://www.strava.com';
 const REDIR = location.origin + location.pathname;
 const SPORT = { Run: 'run', TrailRun: 'run', VirtualRun: 'run', Walk: 'walk', Hike: 'hike', Ride: 'cycle', VirtualRide: 'cycle', EBikeRide: 'cycle', GravelRide: 'cycle', MountainBikeRide: 'cycle', Swim: 'swim', Rowing: 'row', Elliptical: 'ellip', Yoga: 'yoga' };
-function stravaAuthURL() { const s = SV.get(); return `${SAPI}/oauth/authorize?client_id=${encodeURIComponent(s.cid || '')}&response_type=code&redirect_uri=${encodeURIComponent(REDIR)}&approval_prompt=auto&scope=activity:read_all`; }
+function stravaAuthURL() { const s = SV.get(); return `${SAPI}/oauth/mobile/authorize?client_id=${encodeURIComponent(s.cid || '')}&response_type=code&redirect_uri=${encodeURIComponent(REDIR)}&approval_prompt=auto&scope=activity:read_all`; }
 async function stravaToken(body) {
   const s = SV.get(), r = await fetch(SAPI + '/oauth/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_id: s.cid, client_secret: s.sec, ...body }) });
   if (!r.ok) throw new Error(r.status === 400 || r.status === 401 ? 'Strava rejected the keys or the code. Check the Client ID and Secret, then connect again.' : 'Strava returned an error (' + r.status + ').');
@@ -685,7 +685,9 @@ document.addEventListener('submit', e => {
   if (e.target.id !== 'svForm') return; e.preventDefault();
   const cid = ($('#svId') || {}).value, sec = ($('#svSec') || {}).value;
   if (!cid || !sec || !/^\d+$/.test(cid.trim())) { SV.msg = 'Paste the Client ID (a number) and the Client Secret from strava.com/settings/api.'; return updStrava(); }
-  SV.put({ ...SV.get(), cid: cid.trim(), sec: sec.trim() }); SV.msg = ''; location.href = stravaAuthURL();
+  SV.put({ ...SV.get(), cid: cid.trim(), sec: sec.trim() }); SV.msg = 'Opening Strava…'; updStrava();
+  const m = $('#svmsg'); if (m) m.insertAdjacentHTML('beforeend', ` If nothing opens, <a href="${esc(stravaAuthURL())}" style="color:var(--lime);font-weight:600">tap here to open Strava</a>.`);
+  setTimeout(() => { location.assign(stravaAuthURL()); }, 50);
 });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') stravaImport(false); });
 
