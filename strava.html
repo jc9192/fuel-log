@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fuel Log · Strava</title>
+<style>body{font-family:-apple-system,system-ui,sans-serif;background:#101528;color:#eef;margin:0;padding:40px 22px;line-height:1.45}h1{font-size:22px;margin:0 0 10px}p{color:#b9bfd6}input{width:100%;box-sizing:border-box;font-size:17px;padding:12px;border-radius:10px;border:1px solid #39406a;background:#1b2140;color:#fff;margin:8px 0}button{font-size:16px;font-weight:600;padding:12px 18px;border-radius:10px;border:0;background:#c6f36b;color:#111}</style></head>
+<body><h1 id="h">Connecting to Strava…</h1><p id="p"></p><div id="x"></div>
+<script>
+(async()=>{
+const $=id=>document.getElementById(id),u=new URL(location.href),code=u.searchParams.get('code'),err=u.searchParams.get('error'),scope=u.searchParams.get('scope')||'';
+const say=(h,p,x)=>{$('h').textContent=h;$('p').textContent=p||'';$('x').innerHTML=x||''};
+const tell=m=>{try{window.opener&&window.opener.postMessage(m,location.origin)}catch(e){}};
+if(err||!code){say('Strava connection cancelled','Go back to Fuel Log and tap Connect Strava to try again.');return}
+if(!/activity:read/.test(scope)){say('One more step','Please allow "View data about your activities" when Strava asks. Go back to Fuel Log and tap Connect Strava again.');return}
+let s={};try{s=JSON.parse(localStorage.getItem('fuel-strava')||'{}')}catch(e){}
+if(s.cid&&s.sec){
+  try{
+    const r=await fetch('https://www.strava.com/oauth/token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({client_id:s.cid,client_secret:s.sec,code,grant_type:'authorization_code'})});
+    if(!r.ok)throw new Error('Strava said '+r.status);
+    const j=await r.json(),o={...s,at:j.access_token,rt:j.refresh_token,exp:j.expires_at};
+    if(j.athlete)o.who=[j.athlete.firstname,j.athlete.lastname].filter(Boolean).join(' ');
+    localStorage.setItem('fuel-strava',JSON.stringify(o));
+    tell({stravaDone:1});
+    say('Connected ✓','Strava is connected'+(o.who?' as '+o.who:'')+'. Close this page (Done, top left) to go back to Fuel Log. Your activities will come in automatically.');
+    setTimeout(()=>{try{window.close()}catch(e){}},1200);return;
+  }catch(e){/* fall through: let the app try with the code */}
+}
+try{localStorage.setItem('fuel-strava-code',JSON.stringify({code,t:Date.now()}))}catch(e){}
+tell({stravaCode:code});
+say('Almost done','Close this page (Done, top left) and go back to Fuel Log. If it still shows Connect Strava, copy this code and paste it under Settings, Strava, "Got a code instead?"',
+ '<input readonly value="'+code.replace(/[^\w-]/g,'')+'" onclick="this.select()"><button onclick="navigator.clipboard&&navigator.clipboard.writeText(this.previousSibling.value);this.textContent=\'Copied\'">Copy code</button>');
+})();
+</script></body></html>

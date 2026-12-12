@@ -1150,7 +1150,7 @@ window.FL={get S(){return S},estKcal,esc,num,r1,R,fmt,today,ymd,pd,addD,nid,save
 S.local=true;S.ready=true;loadLocal();render();syncNow();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 // Updates: check for a new version whenever the app is opened or brought back, and reload once it's ready.
-const APPV='50';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
+const APPV='51';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const had=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
