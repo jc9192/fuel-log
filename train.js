@@ -644,8 +644,9 @@ async function stravaImport(manual) {
       const id = 's' + a.id, day = D[d] || { date: d, entries: [] }, xs = day.ex || [];
       if (xs.some(x => x.id === id)) return;
       const mi = r1(num(a.distance) / 1609.344 * 100) / 100, min = Math.round(num(a.moving_time) / 60);
-      // skip if you already typed this run in by hand (same day, same kind, distance within 10%)
-      if (xs.some(x => !x.sid && x.act === act && num(x.mi) && Math.abs(num(x.mi) - mi) <= mi * .1)) return;
+      // skip if you already typed this one in by hand (same day, same kind, distance or time within 20%)
+      const near = (a, b) => a > 0 && b > 0 && Math.abs(a - b) <= Math.max(a, b) * .2;
+      if (xs.some(x => !x.sid && x.act === act && (near(num(x.mi), mi) || near(num(x.min), min)))) return;
       const kcal = a.calories ? R(a.calories) : F.estKcal(act, min, mi, F.curLb(d));
       xs.push({ id, sid: String(a.id), act, name: a.name || 'Strava activity', min, mi: mi ? r1(mi) : '', kcal, hr: a.average_heartrate ? R(a.average_heartrate) : undefined, src: 'strava' });
       D[d] = { ...day, ex: xs }; n++;
