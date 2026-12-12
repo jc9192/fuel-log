@@ -711,13 +711,13 @@ window.addEventListener('focus', () => stravaCheckBack());
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { stravaCheckBack(); stravaImport(false); } });
 
 /* ---------- Plan: month calendar around your shifts, monthly goal and medals ---------- */
-// Race plan weeks run Mon to Sun from Dec 7 2026. Long runs per week, then race week.
-const RACE = { start: '2026-12-07', date: '2027-02-06', long: [6, 7, 6, 8, 9, 7, 10, 7],
+// Plan weeks run Sun to Sat from Dec 6 2026, so race day (Sat Feb 6) ends week 9. Long runs per week, then race week.
+const RACE = { start: '2026-12-06', date: '2027-02-06', long: [6, 7, 6, 8, 9, 7, 10, 7],
   qual: ['3 mi easy + 6 strides', '1 mi easy, 1.5 mi tempo, 1 mi easy', '3 mi easy + 6 strides (easy week)', '1 mi easy, 2 mi tempo, 1 mi easy', '1 mi easy, 2.5 mi tempo, 1 mi easy', '3 mi easy + 6 strides (easy week)', '1 mi easy, 3 mi tempo, 1 mi easy', '1 mi easy, 1.5 mi tempo, 1 mi easy (taper)'] };
 const PT = { L: 'Long run', A: 'Lift A + easy jog', B: 'Quality run + Lift B', E: 'Easy run (optional)', R: 'Rest', X: 'Race day', S: 'Shakeout run', W: 'Work' };
 const PS = { L: 'Long', A: 'Lift A', B: 'Run+B', E: 'Easy', R: '', X: 'RACE', S: 'Shake' };
 const PL = () => { const t = T(); const p = t.set.plan ||= {}; p.work ||= {}; p.ov ||= {}; p.aw ||= {}; p.wk ||= {}; return p; };
-const monOf2 = d => addD(d, -((pd(d).getDay() + 6) % 7));
+const monOf2 = d => addD(d, -pd(d).getDay()); // plan weeks run Sunday to Saturday (your work week)
 const wkIdx = mon => Math.round((pd(mon) - pd(RACE.start)) / 864e5 / 7);
 function weekInfo(mon) {
   const i = wkIdx(mon);
@@ -802,7 +802,7 @@ function rPlan() {
   h += `<div class="card"><div class="plnav"><button class="btn alt sm" data-pl="prev" aria-label="Previous month">‹</button><b>${esc(monthName)}</b><button class="btn alt sm" data-pl="next" aria-label="Next month">›</button></div>
     <div class="btns"><button class="btn ${PMARK ? '' : 'alt'}" data-pl="mark">${PMARK ? 'Done marking shifts' : 'Mark my shifts'}</button></div>
     ${PMARK ? '<p class="note">Tap each day you work. Sessions move to your days off as you go.</p>' : ''}
-    <div class="cal"><div class="cdh">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<span>${x}</span>`).join('')}</div>
+    <div class="cal"><div class="cdh">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(x => `<span>${x}</span>`).join('')}</div>
     ${weeks.map(mon => { const r = weekDone(mon); return `<div class="cwk">${Array.from({ length: 7 }, (_, j) => { const d = addD(mon, j), k = r.out[d], inM = d.slice(0, 7) === ym, dn = r.done[d];
       return `<button class="cd${inM ? '' : ' om'}${d === T0 ? ' td' : ''}${k === 'W' ? ' wk' : ''}${dn ? ' dn' : ''} k${k}" data-pl="day" data-d="${d}"><i>${+d.slice(8)}</i>${k === 'W' ? '<em>Work</em>' : PS[k] ? `<em>${PS[k]}</em>` : ''}${dn ? '<s>✓</s>' : ''}${p.ov[d] && k !== 'W' ? '<u></u>' : ''}</button>`; }).join('')}</div>`; }).join('')}</div>
     <p class="note pllg"><span class="kL">Long run</span> <span class="kA">Lift A + jog</span> <span class="kB">Quality run + Lift B</span> <span class="kE">Easy, optional</span></p></div>`;
