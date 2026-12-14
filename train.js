@@ -940,8 +940,8 @@ body.tlive .tabs{display:none}body.tlive .toast{bottom:calc(150px + env(safe-are
 .stype{height:40px;border-radius:10px;border:0;background:var(--track);font-weight:700;cursor:pointer;color:var(--ink)}
 .ty-w .stype{background:color-mix(in srgb,var(--carb) 30%,var(--card))}.ty-d .stype,.ty-rp .stype{background:color-mix(in srgb,var(--exc) 30%,var(--card))}.ty-f .stype{background:color-mix(in srgb,var(--pro) 30%,var(--card))}
 .rs{text-align:center;font-size:13px;color:var(--mute)}
-.chk{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:none;display:grid;place-items:center;cursor:pointer;color:var(--mute)}.chk svg{width:20px;height:20px}
-.srow.done .chk{background:var(--exc);border-color:var(--exc);color:#10142a}.srow.done input{background:color-mix(in srgb,var(--exc) 10%,var(--bg));border-color:transparent}
+button.chk{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:none;display:grid;place-items:center;cursor:pointer;color:var(--mute)}button.chk svg{width:20px;height:20px}
+.srow.done button.chk{background:var(--exc);border-color:var(--exc);color:#10142a}.srow.done input{background:color-mix(in srgb,var(--exc) 10%,var(--bg));border-color:transparent}
 .sbtns{display:flex;justify-content:space-between;margin-top:10px;font-size:14px}.sbtns .linkb{color:var(--mute);text-decoration:none}
 #tbar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);padding:0 8px calc(8px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto;transition:background .3s}
 #tbar.flash{background:color-mix(in srgb,var(--exc) 40%,var(--card))}
