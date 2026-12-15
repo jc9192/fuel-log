@@ -624,7 +624,9 @@ function defaultItem(eid) { const x = ex(eid), mode = x.mode || 'r'; return I(ei
 const SV = { get: () => { try { return JSON.parse(localStorage.getItem('fuel-strava') || '{}'); } catch (e) { return {}; } }, put: o => { try { localStorage.setItem('fuel-strava', JSON.stringify(o)); } catch (e) {} }, msg: '', busy: false };
 const SAPI = 'https://www.strava.com';
 const REDIR = location.origin + location.pathname, CBURL = new URL('strava.html', REDIR).href;
-const SPORT = { Run: 'run', TrailRun: 'run', VirtualRun: 'run', Walk: 'walk', Hike: 'hike', Ride: 'cycle', VirtualRide: 'cycle', EBikeRide: 'cycle', GravelRide: 'cycle', MountainBikeRide: 'cycle', Swim: 'swim', Rowing: 'row', Elliptical: 'ellip', Yoga: 'yoga' };
+const SPORT = { Run: 'run', TrailRun: 'run', VirtualRun: 'run', Walk: 'walk', Hike: 'hike', Ride: 'cycle', VirtualRide: 'cycle', EBikeRide: 'cycle', GravelRide: 'cycle', MountainBikeRide: 'cycle', Swim: 'swim', Rowing: 'row', Elliptical: 'ellip', Yoga: 'yoga', Pilates: 'yoga',
+  Pickleball: 'pickle', Tennis: 'sport', Padel: 'sport', Badminton: 'sport', Squash: 'sport', Racquetball: 'sport', TableTennis: 'sport', Soccer: 'sport', Basketball: 'sport', Volleyball: 'sport',
+  HighIntensityIntervalTraining: 'hiit', Crossfit: 'hiit', Workout: 'other', StairStepper: 'other', Golf: 'walk' };
 function stravaAuthURL() { const s = SV.get(); return `${SAPI}/oauth/authorize?client_id=${encodeURIComponent(s.cid || '')}&response_type=code&redirect_uri=${encodeURIComponent(CBURL)}&approval_prompt=auto&scope=activity:read_all`; }
 async function stravaToken(body) {
   const s = SV.get(), r = await fetch(SAPI + '/oauth/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_id: s.cid, client_secret: s.sec, ...body }) });
@@ -633,7 +635,9 @@ async function stravaToken(body) {
 }
 async function stravaAccess() { let s = SV.get(); if (!s.rt) throw new Error('Not connected.'); if (!s.at || (s.exp || 0) * 1000 < Date.now() + 60e3) s = await stravaToken({ grant_type: 'refresh_token', refresh_token: s.rt }); return s.at; }
 async function stravaImport(manual) {
-  const s = SV.get(); if (!s.rt || SV.busy) return; if (!manual && Date.now() - (s.last || 0) < 15 * 60e3) return;
+  let s = SV.get(); if (!s.rt || SV.busy) return;
+  if ((s.map || 0) < 2) { s = { ...s, map: 2, lastAct: 0, last: 0 }; SV.put(s); } // more sports are imported now: look back 30 days once
+  if (!manual && Date.now() - (s.last || 0) < 15 * 60e3) return;
   SV.busy = true; SV.msg = 'Checking Strava…'; updStrava();
   try {
     const tok = await stravaAccess(), after = Math.floor(((s.lastAct || 0) ? s.lastAct - 3 * 864e5 : Date.now() - 30 * 864e5) / 1000);
