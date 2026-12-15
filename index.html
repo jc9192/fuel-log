@@ -307,7 +307,7 @@ function render(){
 }
 /* ---------- exercise ---------- */
 // MET values from the Compendium of Physical Activities (2024). kcal = MET x kg x hours.
-const ACTS=[['run','Running',0],['walk','Walking (brisk)',4.3],['cycle','Cycling (moderate)',7.5],['lift','Strength training',5],['hiit','HIIT / circuit',8],['swim','Swimming',7],['hike','Hiking',6],['row','Rowing machine',7],['ellip','Elliptical',5],['yoga','Yoga / stretching',2.5],['sport','Sports (basketball, soccer…)',7],['other','Other',5]];
+const ACTS=[['run','Running',0],['walk','Walking (brisk)',4.3],['cycle','Cycling (moderate)',7.5],['lift','Strength training',5],['hiit','HIIT / circuit',8],['swim','Swimming',7],['hike','Hiking',6],['row','Rowing machine',7],['ellip','Elliptical',5],['yoga','Yoga / stretching',2.5],['pickle','Pickleball',4.5],['sport','Sports (basketball, soccer…)',7],['other','Other',5]];
 const exOf=d=>(S.days[d]&&S.days[d].ex)||[];
 const exTotal=d=>exOf(d).reduce((a,x)=>a+num(x.kcal),0);
 function curLb(d){const ws=Object.entries(S.weights).filter(([k])=>k<=(d||today())).sort();return ws.length?ws[ws.length-1][1]:num(S.goals.startW)||170}
@@ -1155,7 +1155,7 @@ window.FL={get S(){return S},estKcal,esc,num,r1,R,fmt,today,ymd,pd,addD,nid,save
 S.local=true;S.ready=true;loadLocal();render();syncNow();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 // Updates: check for a new version whenever the app is opened or brought back, and reload once it's ready.
-const APPV='57';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
+const APPV='58';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const had=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
