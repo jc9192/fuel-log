@@ -18,7 +18,6 @@ jobs:
       - run: pip install -q pdfplumber
       - run: python scripts/starbucks_menu.py || true
       - run: python scripts/jitb_menu.py || true
-        env: { JITB_DUMP: '1' }
       - name: Commit updated menu
         run: |
           git config user.name "fuel-log-bot"
