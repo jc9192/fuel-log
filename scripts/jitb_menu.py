@@ -72,6 +72,10 @@ def main():
     rows = []
     for page in pdf.pages:
         w = page.width
+        if os.environ.get('JITB_DUMP'):
+            ws = page.dedupe_chars().extract_words(x_tolerance=1.5, keep_blank_chars=False)
+            print('WORDS ' + json.dumps([[x['text'], round(x['x0'], 1), round(x['x1'], 1), round(x['top'], 1), round(x['bottom'], 1)] for x in ws], ensure_ascii=False))
+            print('PAGE', w, page.height)
         for half in (page.crop((0, 0, w / 2, page.height)), page.crop((w / 2, 0, w, page.height))):
             lines = (half.extract_text(layout=False) or '').splitlines()
             if os.environ.get('JITB_DEBUG'): print('\n'.join(lines[:400]))
