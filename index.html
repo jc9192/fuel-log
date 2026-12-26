@@ -148,7 +148,7 @@ input,select,textarea{font-size:16px;background:var(--bg);border:1px solid var(-
 .hist .col i{display:block;background:var(--field);border-radius:6px 6px 2px 2px;min-height:2px}
 .hist .col .exs{position:absolute;left:0;right:0;border-radius:6px 6px 0 0;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--exc) 55%,transparent) 0 4px,color-mix(in srgb,var(--exc) 22%,transparent) 4px 8px);border:1px dashed color-mix(in srgb,var(--exc) 85%,#000 0%);border-bottom:0}
 .hist .col i{position:relative;z-index:1}
-.hist .col i.over{background:var(--p)}.hist .col i.none{background:var(--track)}
+.hist .col i.over{background:var(--p)}.hist .col i.none{background:var(--track)}.hist .col i.est{background:repeating-linear-gradient(135deg,var(--mute) 0 4px,color-mix(in srgb,var(--mute) 55%,transparent) 4px 8px)}
 .goal{position:absolute;left:0;right:0;border-top:2px dashed var(--mute);pointer-events:none}
 .goal span{position:absolute;right:0;top:-22px;font-size:12px;color:var(--mute);background:var(--card);padding:0 4px}
 .dl{display:flex;gap:4px;margin-top:6px}.dl span{flex:1;text-align:center;font-size:11px;color:var(--mute)}
@@ -287,6 +287,22 @@ const MKK=MK.map(m=>m[0]),BASIC_MK=['mono','poly','trans','chol','addsug','potas
 const scaleMi=(mi,q)=>{if(!mi)return undefined;const o={};for(const k in mi)if(mi[k]!=null)o[k]=Math.round(num(mi[k])*q*100)/100;return o};
 function microTotals(d){const t={},es=entries(d);let n=0;es.forEach(e=>{if(e.mi){n++;for(const k in e.mi)t[k]=(t[k]||0)+num(e.mi[k])}});return{t,n,of:es.length}}
 function totals(d){const t={};N.forEach(k=>t[k]=0);entries(d).forEach(e=>N.forEach(k=>t[k]+=num(e[k])));return t}
+// Untracked "big day": a rough whole-day calorie total. It tops the day up to that total (it never adds on top of food you did log).
+// Calories count it everywhere (budget, weekly averages, maintenance); protein and other nutrients are unknown, so those averages skip the day.
+const estOf=d=>S.days[d]&&S.days[d].est&&num(S.days[d].est.kcal)>0?S.days[d].est:null;
+const estExtra=d=>{const e=estOf(d);return e?Math.max(0,num(e.kcal)-totals(d).cal):0};
+const dayCal=d=>totals(d).cal+estExtra(d);
+const hasDay=d=>entries(d).length>0||!!estOf(d);
+function setEst(d,est){const o={...(S.days[d]||{date:d,entries:[]})};if(est)o.est=est;else delete o.est;S.days[d]=o;saveLocal();render()}
+function estBase(){const P=progress();return P.ok?P.tdee:num(S.goals.cal)+500}
+const EST_LV=[['bit','A bit over',500,'An extra dessert, a big dinner'],['big','Big day',1200,'Party, buffet, eating out all day'],['feast','Holiday feast',2000,'Thanksgiving, Christmas, Chuseok']];
+function openEst(){const d=S.date,e=estOf(d),b=Math.round(estBase()/50)*50,food=totals(d).cal;
+  openSheet('Big day, not tracked',`<p class="note">For days you couldn't track everything. Pick a rough size and it sets an estimated total for the whole day. Food you already logged counts toward it, so nothing is double counted. Your weekly average and maintenance include it; protein and nutrient averages skip this day.</p>
+  <div class="opts" style="grid-template-columns:1fr">${EST_LV.map(([k,l,x,eg])=>`<button class="opt" type="button" data-estlv="${k}" data-kc="${Math.round((b+x)/50)*50}" style="text-align:left;${e&&e.lvl===k?'outline:2px solid var(--field)':''}"><b style="font-size:15px">${l} · about ${fmt(Math.round((b+x)/50)*50)} kcal</b><small class="note" style="margin:0">${eg}</small></button>`).join('')}</div>
+  <form id="estForm" style="margin-top:12px"><label class="f">Estimated total for the day (kcal)<input id="estK" inputmode="numeric" value="${e?fmt(e.kcal).replace(/,/g,''):''}" placeholder="e.g. ${Math.round((b+1200)/50)*50}"></label>
+  ${food?`<p class="note">You logged ${fmt(food)} kcal of food this day; the estimate fills in the rest.</p>`:''}
+  <div class="btns"><button class="btn">Save estimate</button></div></form>${e?`<div class="btns"><button class="btn danger" type="button" data-act="estDel">Remove estimate</button></div>`:''}
+  <p class="note">Sizes are based on ${estBase()===num(S.goals.cal)+500?'your calorie goal + 500 (your maintenance estimate isn\'t ready yet)':'your maintenance of '+fmt(estBase())+' kcal'}.</p>`)}
 
 function logFood(food,qty,meal,date,amt,unit,pg){
   const e={id:nid('e'),name:food.name||'Food',serving:food.serving||'',qty,meal,foodId:food.id||'',t:Date.now()};
@@ -343,18 +359,18 @@ function rToday(){
   $('#top').innerHTML=`<button class="datebtn" id="prev" aria-label="Previous day" ${d<=MINDATE?'disabled':''}>‹</button>
   <div class="dt"><h1>${esc(lab)}</h1><small>${esc(dt.toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'}))}</small></div>
   <button class="datebtn" id="next" aria-label="Next day" ${isT?'disabled':''}>›</button>`;
-  const t=totals(d),g=effGoals(d),left=g.cal-t.cal,pc=Math.min(1,t.cal/(g.cal||1)),C=2*Math.PI*64;
+  const t=totals(d),est=estOf(d),xe=estExtra(d);t.cal+=xe;const g=effGoals(d),left=g.cal-t.cal,pc=Math.min(1,t.cal/(g.cal||1)),C=2*Math.PI*64;
   const bar=(k,col)=>`<div class="bar"><div class="row"><b>${LBL[k]}</b><span>${fmt(t[k])} / ${fmt(g[k])} g</span></div><div class="trk"><i style="width:${Math.min(100,t[k]/(g[k]||1)*100)}%;background:${col}"></i></div></div>`;
   const mini=k=>{const over=k!=='fiber'&&t[k]>g[k];return `<span class="chip ${over?'over':''}">${LBL[k]} ${fmt(t[k])}${U[k]} / ${fmt(g[k])}</span>`};
   const exk=exTotal(d),base=g.cal-exk,exA=g.cal?C*exk/g.cal:0;
   let h=`<div class="slides" id="slides"><section class="hero"><div class="ring"><svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="64" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="14"/>
   ${exk?`<circle cx="75" cy="75" r="64" fill="none" style="stroke:var(--exc)" stroke-width="14" stroke-dasharray="${exA} ${C}" stroke-dashoffset="${-C*base/g.cal}"/>`:''}
-  <circle cx="75" cy="75" r="64" fill="none" style="stroke:${t.cal>g.cal?'#ff8a73':'var(--food)'};transition:stroke-dashoffset .5s" stroke-width="14" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-pc)}"/></svg>
-  <div class="in">${exk?`<span class="big two num ${base-t.cal<0?'coral':'c-food'}">${fmt(Math.abs(base-t.cal))}</span><span class="mid num ${left<0?'coral':'c-exc'}">${fmt(Math.abs(left))}</span><span class="lab">kcal ${left<0?'over':'left'}</span>`:`<span class="big num ${left<0?'coral':''}">${fmt(Math.abs(left))}</span><span class="lab">${left<0?'kcal over':'kcal left'}</span><span class="lab">${fmt(t.cal)} of ${fmt(g.cal)} eaten</span>`}</div></div>
-  <div class="bars">${bar('protein','var(--pro)')}${bar('carbs','var(--carb)')}${bar('fat','var(--fat)')}<div class="eq" aria-label="Calorie budget"><div><b>${fmt(base)}</b><small>Goal</small></div><i>−</i><div><b>${fmt(t.cal)}</b><small>Food</small></div>${exk?`<i>+</i><div class="ex"><b>${fmt(exk)}</b><small>Exercise</small></div>`:''}<i>=</i><div class="res ${left<0?'over':exk?'sky':''}"><b>${fmt(Math.abs(left))}</b><small>${left<0?'Over':exk?'Left with exercise':'Left'}</small></div></div>
+  <circle cx="75" cy="75" r="64" fill="none" style="stroke:${est?'var(--mute)':t.cal>g.cal?'#ff8a73':'var(--food)'};transition:stroke-dashoffset .5s" stroke-width="14" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-pc)}"/></svg>
+  <div class="in">${exk?`<span class="big two num ${base-t.cal<0&&!est?'coral':'c-food'}">${fmt(Math.abs(base-t.cal))}</span><span class="mid num ${left<0&&!est?'coral':'c-exc'}">${fmt(Math.abs(left))}</span><span class="lab">kcal ${left<0?'over':'left'}</span>`:`<span class="big num ${left<0&&!est?'coral':''}">${fmt(Math.abs(left))}</span><span class="lab">${left<0?'kcal over':'kcal left'}${est?' (estimate)':''}</span><span class="lab">${est?'≈ ':''}${fmt(t.cal)} of ${fmt(g.cal)} eaten</span>`}</div></div>
+  <div class="bars">${bar('protein','var(--pro)')}${bar('carbs','var(--carb)')}${bar('fat','var(--fat)')}<div class="eq" aria-label="Calorie budget"><div><b>${fmt(base)}</b><small>Goal</small></div><i>−</i><div><b>${fmt(t.cal)}</b><small>Food</small></div>${exk?`<i>+</i><div class="ex"><b>${fmt(exk)}</b><small>Exercise</small></div>`:''}<i>=</i><div class="res ${left<0&&!est?'over':exk?'sky':''}"><b>${fmt(Math.abs(left))}</b><small>${left<0?'Over':exk?'Left with exercise':'Left'}</small></div></div>
 </div></section>${nutrPanel(d,t)}</div>
   <div class="dots"><i class="on"></i><i></i></div>
-  <div class="minis">${S.weights[d]?`<span class="chip">${esc(S.weights[d])} lb</span>`:`<button class="chip" data-act="wlog">Log weight</button>`}</div>
+  <div class="minis">${S.weights[d]?`<span class="chip">${esc(S.weights[d])} lb</span>`:`<button class="chip" data-act="wlog">Log weight</button>`}<button class="chip${est?' on':''}" data-act="est">${est?'≈ '+fmt(est.kcal)+' kcal day':'Big day? Estimate it'}</button></div>
   <div class="minis">${mini('satfat')}${mini('fiber')}${mini('sugar')}${mini('sodium')}</div>`;
   const ext=exTotal(d);
   MEALS.forEach(m=>{
@@ -362,6 +378,7 @@ function rToday(){
     h+=`<section class="meal" data-meal="${m}"><div class="mh"><h3>${m}</h3><span class="k">${es.length?fmt(k)+' kcal':''}</span>${es.length>1?`<button class="chip" data-mrec="${m}" style="flex:none">Save as recipe</button>`:''}<button class="add" data-add="${m}" aria-label="Add to ${m}">+</button></div>
     ${es.length?es.map(e=>`<div class="sw"><div class="bg"><span>✎ Edit</span><span>Delete 🗑</span></div><button class="item" draggable="true" data-entry="${esc(e.id)}"><span class="t"><b>${esc(e.name)}</b><small>${esc(qtyText(e.qty,e.serving,e))} · P ${R(e.protein)} · C ${R(e.carbs)} · F ${R(e.fat)}</small></span><span class="kc">${fmt(e.cal)}</span></button></div>`).join(''):`<div class="empty">Nothing logged yet.</div>`}</section>`;
   });
+  if(est)h+=`<section class="meal"><div class="mh"><h3>Untracked estimate</h3><span class="k">${xe?'+'+fmt(xe)+' kcal':''}</span></div><button class="item" data-act="est"><span class="t"><b>${esc((EST_LV.find(x=>x[0]===est.lvl)||[0,'Estimated day'])[1])} · about ${fmt(est.kcal)} kcal total</b><small>${!entries(d).length?'Whole day estimated':xe?'Adds '+fmt(xe)+' kcal on top of what you logged':'What you logged already covers this estimate'} · tap to change</small></span><span class="kc">${xe?fmt(xe):'0'}</span></button></section>`;
   const xs=exOf(d);
   h+=`<section class="meal"><div class="mh"><h3>Exercise</h3><span class="k">${xs.length?'−'+fmt(ext)+' kcal':''}</span><button class="add" data-act="exAdd" aria-label="Add exercise">+</button></div>
   ${xs.length?xs.map(x=>`<div class="sw"><div class="bg"><span>✎ Edit</span><span>Delete 🗑</span></div><button class="item" data-ex="${esc(x.id)}"><span class="t"><b>${esc(x.name)}</b><small>${x.min?fmt(x.min)+' min':''}${x.mi?' · '+r1(x.mi)+' mi':''}</small></span><span class="kc exk">−${fmt(x.kcal)}</span></button></div>`).join(''):`<div class="empty">No exercise logged.</div>`}
@@ -444,14 +461,14 @@ function progress(){
   const win=[];for(let i=27;i>=0;i--){const d=addD(T,-i);if(d>=ws[0][0])win.push(d)}
   const pts=win.map((d,i)=>[i,trend[d]]),n=pts.length;let slope=0;
   if(n>1){const mx=pts.reduce((a,p)=>a+p[0],0)/n,my=pts.reduce((a,p)=>a+p[1],0)/n;slope=pts.reduce((a,p)=>a+(p[0]-mx)*(p[1]-my),0)/(pts.reduce((a,p)=>a+(p[0]-mx)**2,0)||1)}
-  const logged=win.filter(d=>entries(d).length),wi=win.filter(d=>S.weights[d]).length;
-  const eat=logged.length?logged.reduce((a,d)=>a+totals(d).cal,0)/logged.length:0,burn=win.length?win.reduce((a,d)=>a+exTotal(d),0)/win.length:0;
+  const logged=win.filter(hasDay),wi=win.filter(d=>S.weights[d]).length;
+  const eat=logged.length?logged.reduce((a,d)=>a+dayCal(d),0)/logged.length:0,burn=win.length?win.reduce((a,d)=>a+exTotal(d),0)/win.length:0;
   const ok=win.length>=14&&logged.length>=10&&wi>=4,tdee=ok?eat-slope*3500:0;
   return{trend,slope,days:win.length,logged:logged.length,wi,eat,burn,ok,tdee,now:trend[T]}
 }
 function weekRows(n){const rows=[],T=today(),dow=(pd(T).getDay()+6)%7;let start=addD(T,-dow);const P=progress();
-  for(let k=0;k<n;k++){const ds=[];for(let i=0;i<7;i++){const d=addD(start,i);if(d<=T)ds.push(d)}const lg=ds.filter(d=>entries(d).length);
-    const eat=lg.length?lg.reduce((a,d)=>a+totals(d).cal,0)/lg.length:null,burn=ds.reduce((a,d)=>a+exTotal(d),0)/ds.length;
+  for(let k=0;k<n;k++){const ds=[];for(let i=0;i<7;i++){const d=addD(start,i);if(d<=T)ds.push(d)}const lg=ds.filter(hasDay);
+    const eat=lg.length?lg.reduce((a,d)=>a+dayCal(d),0)/lg.length:null,burn=ds.reduce((a,d)=>a+exTotal(d),0)/ds.length;
     const end=ds[ds.length-1],prev=addD(start,-1);rows.push({start,eat,burn,net:eat==null?null:eat-burn,n:lg.length,tw:P.trend[end],chg:P.trend[end]!=null&&P.trend[prev]!=null?P.trend[end]-P.trend[prev]:null});start=addD(start,-7)}
   while(rows.length>1&&rows[rows.length-1].eat==null&&rows[rows.length-1].chg==null)rows.pop();return rows}
 function progressCard(){
@@ -499,17 +516,18 @@ function drawProgress(){
 function rHist(){
   $('#top').innerHTML='';
   const days=[];for(let i=13;i>=0;i--)days.push(addD(today(),-i));
-  const g=S.goals,cals=days.map(d=>totals(d).cal),mx=Math.max(g.cal*1.25,...cals,...days.map(d=>g.cal+exTotal(d)))||1;
-  const logged=d=>entries(d).length>0;
-  const avg=(n)=>{const ds=[];for(let i=0;i<n;i++){const d=addD(today(),-i);if(logged(d))ds.push(totals(d))}const a={};N.forEach(k=>a[k]=ds.length?ds.reduce((s,t)=>s+t[k],0)/ds.length:0);return[a,ds.length]};
+  const g=S.goals,cals=days.map(dayCal),mx=Math.max(g.cal*1.25,...cals,...days.map(d=>g.cal+exTotal(d)))||1;
+  const logged=hasDay;
+  // calories average over every tracked or estimated day; other nutrients only over fully tracked days (estimates have no macros)
+  const avg=(n)=>{const cs=[],ds=[];for(let i=0;i<n;i++){const d=addD(today(),-i);if(!hasDay(d))continue;cs.push(dayCal(d));if(!estOf(d))ds.push(totals(d))}const a={};N.forEach(k=>a[k]=ds.length?ds.reduce((s,t)=>s+t[k],0)/ds.length:0);a.cal=cs.length?cs.reduce((s,v)=>s+v,0)/cs.length:0;a._n=ds.length;return[a,cs.length]};
   const[a7,n7]=avg(7),[a30,n30]=avg(30);
-  const sub=S.psub||'trend',calH=`<div class="card"><h2>Calories, last 14 days</h2><p class="note">Bars are food eaten. The striped cap is extra room earned by exercise on top of your ${fmt(g.cal)} kcal goal. A bar turns red when it goes over goal plus exercise.</p>
-  <div class="hist">${days.map((d,i)=>{const ex=exTotal(d);return `<div class="col" title="${esc(d)}: ${fmt(cals[i])} kcal eaten${ex?`, ${fmt(ex)} burned`:''}">${ex?`<b class="exs" style="bottom:${g.cal/mx*100}%;height:${ex/mx*100}%"></b>`:''}<i class="${!logged(d)?'none':cals[i]>effGoals(d).cal?'over':''}" style="height:${cals[i]/mx*100}%"></i></div>`}).join('')}
+  const sub=S.psub||'trend',calH=`<div class="card"><h2>Calories, last 14 days</h2><p class="note">Bars are food eaten. The striped cap is extra room earned by exercise on top of your ${fmt(g.cal)} kcal goal. A bar turns red when it goes over goal plus exercise. Gray striped bars are big days you estimated instead of tracking.</p>
+  <div class="hist">${days.map((d,i)=>{const ex=exTotal(d);return `<div class="col" title="${esc(d)}: ${fmt(cals[i])} kcal eaten${ex?`, ${fmt(ex)} burned`:''}">${ex?`<b class="exs" style="bottom:${g.cal/mx*100}%;height:${ex/mx*100}%"></b>`:''}<i class="${!logged(d)?'none':estOf(d)?'est':cals[i]>effGoals(d).cal?'over':''}" style="height:${cals[i]/mx*100}%"></i></div>`}).join('')}
   <div class="goal" style="bottom:${g.cal/mx*100}%"><span>goal</span></div></div>
   <div class="dl">${days.map(d=>`<span>${pd(d).toLocaleDateString(undefined,{weekday:'narrow'})}<br>${pd(d).getDate()}</span>`).join('')}</div></div>
-  <div class="card"><h2>Daily averages</h2><p class="note">Only days with something logged count.</p>
+  <div class="card"><h2>Daily averages</h2><p class="note">Only days with something logged count. Estimated big days count toward calories only.</p>
   <table><thead><tr><th></th><th>7 days</th><th>30 days</th><th>Goal</th></tr></thead><tbody>
-  ${N.map(k=>`<tr><td>${LBL[k]}</td><td>${n7?fmt(a7[k]):'–'}</td><td>${n30?fmt(a30[k]):'–'}</td><td>${fmt(g[k])} ${U[k]}</td></tr>`).join('')}
+  ${N.map(k=>`<tr><td>${LBL[k]}</td><td>${(k==='cal'?n7:a7._n)?fmt(a7[k]):'–'}</td><td>${(k==='cal'?n30:a30._n)?fmt(a30[k]):'–'}</td><td>${fmt(g[k])} ${U[k]}</td></tr>`).join('')}
   <tr><td>Days logged</td><td>${n7}</td><td>${n30}</td><td></td></tr></tbody></table></div>`;
   $('#main').innerHTML=subSeg([['trend','Trend'],['cal','Calories'],['weight','Weight']],sub,'psub')+(sub==='cal'?calH:sub==='weight'?weightCard():progressCard());
   drawProgress();
@@ -1066,6 +1084,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.pick){const f=S.foods.find(x=>x.id===b.dataset.pick);if(f)openLog(f);return}
   if(b.dataset.q){ctx.qbase=null;const i=$('#qty'),u=$('#unit').value,st=u==='serv'?.25:/^p\d/.test(u)?.25:u==='oz'||u==='floz'?.5:10;i.value=Math.round(Math.max(st,qtyV()+parseFloat(b.dataset.q)*st)*100)/100;updFacts();return}
   // quick-scale chips multiply whatever amount and unit you set (200 g → ½ = 100 g); tapping several chips keeps scaling from that same amount
+  if(b.dataset.estlv){document.querySelectorAll('[data-estlv]').forEach(x=>{x.classList.toggle('sel',x===b);x.style.outline=x===b?'2px solid var(--field)':''});$('#estK').value=b.dataset.kc;return}
   if(b.dataset.serv){const u=$('#unit').value,base=ctx.qbase??(qtyV()||1),x=base*parseFloat(b.dataset.serv);ctx.qbase=base;
     $('#qty').value=/^(g|ml)$/.test(u)?Math.round(x):Math.round(x*100)/100;updFacts();return}
   const a=b.dataset.act;if(!a)return;
@@ -1079,6 +1098,8 @@ document.addEventListener('click',e=>{
   if(a==='keepFood'){const f=saveFood(ctx.food);ctx.food=f;b.textContent='Saved to my foods';b.disabled=true;return}
   if(a==='backup')return exportData();
   if(a==='exAdd')return openEx();
+  if(a==='est')return openEst();
+  if(a==='estDel'){setEst(S.date,null);closeSheet();return}
   if(a==='exSave')return saveEx();
   if(a==='exDel'){const id=ctx.ex.id;closeSheet();return delExNow(id)}
   if(a==='goSync'){S.tab='settings';render();setTimeout(()=>{const f=$('#syncForm');f&&f.scrollIntoView({behavior:'smooth',block:'start'})},50);return}
@@ -1125,6 +1146,7 @@ document.addEventListener('submit',e=>{
   if(e.target.id==='keyForm'){e.preventDefault();try{const v=$('#usdaKey').value.trim();v?localStorage.setItem('fuel-usdakey',v):localStorage.removeItem('fuel-usdakey')}catch(er){}$('#kmsg').textContent='Saved.';return}
   if(e.target.id==='codeForm'){e.preventDefault();const c=$('#codeIn').value;stopScan();return onCode(c)}
   if(e.target.id==='wform'){e.preventDefault();saveWeight($('#wIn').value);return}
+  if(e.target.id==='estForm'){e.preventDefault();const k=num($('#estK').value.replace(/,/g,''));if(!(k>0))return;const sel=document.querySelector('[data-estlv].sel');setEst(S.date,{kcal:Math.round(k),lvl:sel?sel.dataset.estlv:(estOf(S.date)||{}).lvl||'custom',t:Date.now()});closeSheet();return}
   if(e.target.id==='wform2'){e.preventDefault();saveWeight($('#wIn2').value,S.date);closeSheet();return}
   if(e.target.id==='iForm'){e.preventDefault();const q=$('#iq').value.trim();clearTimeout(LIVE.t);if(q)runIngSearch(q);$('#iq').blur();return}
   if(e.target.id==='rform'){e.preventDefault();return}
@@ -1161,7 +1183,7 @@ window.FL={get S(){return S},estKcal,esc,num,r1,R,fmt,today,ymd,pd,addD,nid,save
 S.local=true;S.ready=true;loadLocal();render();syncNow();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 // Updates: check for a new version whenever the app is opened or brought back, and reload once it's ready.
-const APPV='60';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
+const APPV='61';{const v=document.getElementById('ver');if(v)v.textContent='v'+APPV}
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const had=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
